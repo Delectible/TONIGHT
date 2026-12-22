@@ -1,0 +1,74 @@
+// Together on two phones: two separate browsers against the hosted version and its real server code.
+import {expect, test, type Browser, type Page} from '@playwright/test';
+import fs from 'node:fs';
+const SITE = process.env.LIVE ?? process.env.APP ?? 'http://localhost:8799/';
+const DATA = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')).titles as {id: string; name: string; genres: string[]; subs: string[]}[];
+const get = (id: string) => DATA.find(t => t.id === id)!;
+const shot = (page: Page, name: string) => page.screenshot({path: `shots/${test.info().project.name}-duo-${name}.png`});
+const ids = (p: Page) => p.locator('.card').evaluateAll(e => e.map(x => (x as HTMLElement).dataset.title!));
+
+/** A phone of its own: nothing shared with the other one. */
+async function phone(browser: Browser, errors: string[], library: object = {}, services = ['Netflix', 'Hulu', 'Disney+', 'HBO Max']) {
+  const {viewport, isMobile, hasTouch} = test.info().project.use, page = await (await browser.newContext({viewport, isMobile, hasTouch})).newPage();
+  page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL/.test(m.text())) errors.push(m.text()); });
+  await page.goto(SITE); await page.evaluate(([services, library]) => { localStorage.tonight_v1 = JSON.stringify({services, library}); }, [services, library]); await page.reload(); return page;
+}
+async function start(a: Page) {
+  await a.getByRole('button', {name: /Together/}).click(); await a.getByRole('button', {name: /Two phones/}).click();
+  const link = await a.getByLabel('Link to join').inputValue(); expect(link).toMatch(/#\/join\/[a-z2-9]{12}$/); return link;
+}
+async function answer(p: Page, genre: string) { await p.getByRole('button', {name: genre, exact: true}).click(); await p.getByRole('button', {name: 'That’s my mood'}).click(); }
+const vote = (p: Page, i: number, v: string) => p.locator('.card').nth(i).locator(`[data-vote=${v}]`).click();
+async function both(browser: Browser, errors: string[], lib: object = {}) {
+  const a = await phone(browser, errors), b = await phone(browser, errors, lib, []), link = await start(a);
+  await b.goto(link); await b.getByRole('button', {name: 'Join'}).click(); await answer(a, 'Romance'); await answer(b, 'Horror');
+  for (const p of [a, b]) await expect(p.locator('.card')).toHaveCount(3); return {a, b, link};
+}
+
+test('two phones: invite, answer privately, same three, a shared Yes wins on both', async ({browser}) => {
+  const errors: string[] = [], a = await phone(browser, errors), b = await phone(browser, errors, {}, []), said: string[] = [];
+  const link = await start(a); await a.waitForTimeout(500); await shot(a, 'invite'); b.on('response', async r => { if (r.url().includes('/api/rooms')) said.push(await r.text().catch(() => '')); });
+  await b.goto(link); await expect(b.getByRole('heading', {name: /invited/})).toBeVisible(); await b.waitForTimeout(500); await shot(b, 'join'); await b.getByRole('button', {name: 'Join'}).click(); await expect(b.getByText('You’re in.')).toBeVisible();
+  await expect(a.getByText('They’ve joined')).toBeVisible(); await answer(a, 'Romance'); await expect(a.getByRole('heading', {name: 'They’re still answering.'})).toBeVisible(); await shot(a, 'wait');
+  await expect(b.getByText('They’ve answered. Your turn.')).toBeVisible(); await answer(b, 'Horror');
+  for (const p of [a, b]) await expect(p.locator('.card')).toHaveCount(3); const now = await ids(a); expect(await ids(b)).toEqual(now);
+  for (const t of now.map(get)) { expect(t.genres.some(g => g === 'Romance' || g === 'Horror')).toBe(true); expect(t.subs.some(s => ['Netflix', 'Hulu', 'Disney+', 'HBO Max'].includes(s))).toBe(true); }
+  await vote(a, 0, 'no'); await vote(a, 1, 'yes'); await vote(a, 2, 'maybe'); await expect(a.getByRole('heading', {name: 'Your votes are in.'})).toBeVisible(); await a.waitForTimeout(1200); await shot(a, 'voted');
+  await expect(b.getByText('They’re done. Your turn.')).toBeVisible(); expect(await b.locator('[aria-pressed=true]').count()).toBe(0); expect(said.join()).not.toMatch(/Romance|"yes"|"maybe"/);
+  await vote(b, 1, 'yes');
+  for (const p of [a, b]) { await expect(p.getByRole('heading', {name: 'You both said yes.'})).toBeVisible(); await expect(p.getByRole('heading', {name: get(now[1]).name, exact: true})).toBeVisible(); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); }
+  await expect.poll(() => a.locator('.prize img').evaluate((e: HTMLImageElement) => e.naturalWidth), {timeout: 15000}).toBeGreaterThan(200); await a.waitForTimeout(900); await shot(a, 'won'); expect(errors).toEqual([]);
+});
+
+test('two phones: no match, then three others, once, even when both tap', async ({browser}) => {
+  const errors: string[] = [], {a, b} = await both(browser, errors), first = await ids(a);
+  for (let i = 0; i < 3; i++) { await vote(a, i, 'yes'); await vote(b, i, 'no'); }
+  for (const p of [a, b]) await expect(p.getByRole('heading', {name: 'No match in these three.'})).toBeVisible();
+  await Promise.all([a, b].map(p => p.getByRole('button', {name: 'Three more'}).click().catch(() => {})));
+  for (const p of [a, b]) await expect(p.locator('.card')).toHaveCount(3); const next = await ids(a); await expect.poll(() => ids(b)).toEqual(next); expect(next.some(x => first.includes(x))).toBe(false); expect(errors).toEqual([]);
+});
+
+test('two phones: a reload or a reopened link carries on, a third person can’t get in', async ({browser}) => {
+  const errors: string[] = [], {a, b, link} = await both(browser, errors), now = await ids(a); await vote(b, 0, 'maybe');
+  await expect(b.locator('.card').first().locator('[data-vote=maybe]')).toHaveAttribute('aria-pressed', 'true'); await b.waitForTimeout(700);
+  await b.reload(); await expect(b.locator('.card')).toHaveCount(3); expect(await ids(b)).toEqual(now); await expect(b.locator('.card').first().locator('[data-vote=maybe]')).toHaveAttribute('aria-pressed', 'true');
+  await b.goto(SITE + '#/'); await b.getByRole('link', {name: /Go back to it/}).click(); await expect(b.locator('.card')).toHaveCount(3);
+  await b.goto(link); await expect(b.locator('.card')).toHaveCount(3);
+  const c = await phone(browser, []); await c.goto(link); await c.getByRole('button', {name: 'Join'}).click(); await expect(c.getByRole('alert')).toContainText('Two people are already in this one');
+  await a.getByRole('button', {name: 'End this and leave'}).click(); await expect(b.getByRole('heading', {name: 'This one has ended.'})).toBeVisible(); expect(errors).toEqual([]);
+});
+
+test('two phones: titles the guest has seen are left out; no connection is said and mends itself', async ({browser}) => {
+  const errors: string[] = [], one = await both(browser, errors), seen = await ids(one.a), lib = Object.fromEntries(seen.map(id => [id, {status: 'watched', at: 1, name: 'x', type: 'Movie', year: 2000, poster: '/x.jpg'}]));
+  const {a, b} = await both(browser, errors, lib); expect((await ids(a)).some(x => seen.includes(x))).toBe(false); expect(errors).toEqual([]);
+  await a.context().setOffline(true); await expect(a.getByRole('alert')).toContainText('No connection'); await a.context().setOffline(false); await expect(a.getByRole('alert')).toHaveCount(0, {timeout: 15000}); await expect(b.locator('.card')).toHaveCount(3);
+});
+
+test('two phones: the server turns away strangers and nonsense', async ({request}) => {
+  const api = SITE + 'api/rooms', post = (u: string, data: unknown, headers = {}) => request.post(api + u, {data: data as object, headers});
+  const room = await (await post('', {services: ['Netflix'], age: 3, out: [], old: []})).json(), key = {Authorization: 'Bearer ' + room.key};
+  expect((await request.get(`${api}/${room.code}`)).status()).toBe(403); expect((await request.get(`${api}/${room.code}`, {headers: key})).status()).toBe(200);
+  expect((await request.get(`${api}/aaaaaaaaaaaa`, {headers: key})).status()).toBe(404); expect((await post('/' + room.code + '/answer', {prefs: {mood: '<script>'}}, key)).status()).toBe(400);
+  expect((await post('/' + room.code + '/run', {}, key)).status()).toBe(404); expect((await post('', {services: []})).status()).toBe(400);
+  expect((await request.post(api, {data: 'services=x', headers: {'Content-Type': 'text/plain'}})).status()).toBe(415);
+});

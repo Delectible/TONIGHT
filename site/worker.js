@@ -2,6 +2,8 @@
 // from Claude's cloud that step's one-time pass is replaced by the saved key, and fails).
 // Keep nothing between requests: a promise shared by two visitors makes Cloudflare answer 500.
 import page from '../dist/index.html';
+import {api} from './room.js';
+export {Room} from './room.js';
 import icon180 from './icon-180.png';
 import icon192 from './icon-192.png';
 import icon512 from './icon-512.png';
@@ -13,7 +15,8 @@ const install = '<link rel="manifest" href="/manifest.webmanifest"><link rel="ap
 const hosted = page.replace('<title>', () => install + '<title>');
 const headers = {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=300', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin'};
 export default {
-  fetch(request) {
+  fetch(request, env) {
+    if (new URL(request.url).pathname.startsWith('/api/rooms')) return api(request, env);
     const {pathname} = new URL(request.url), [body, type] = pathname === '/' ? [hosted, headers['Content-Type']] : files[pathname] ?? [];
     if (!body) return new Response('Not found', {status: 404});
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Not allowed', {status: 405});

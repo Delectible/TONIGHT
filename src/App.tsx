@@ -4,17 +4,16 @@ import {CHECKED, TITLES, byId} from './data';
 import {coupleBatch, couplePool, loosen, soloBatch, soloPool, type Batch, type Pick} from './core/engine';
 import {search, type Role} from './core/search';
 import {entry, load, loadSession, offer, save, saveSession, tonight, type Saved, type Session} from './core/store';
-import {AGES, GENRES, MOODS, SERVICES, ageOk, defaultPrefs, type Prefs, type Status, type Title} from './core/types';
+import {AGES, SERVICES, ageOk, defaultPrefs, type Prefs, type Status, type Title} from './core/types';
 import {Poster} from './Poster';
+import {Choice, Marks, Meta, Questions, Where, go, kind, time, type Light, type MarkProps} from './bits';
+import {Duo, How, HOSTED, Join, myRoom} from './Duo';
 import {Logo} from './logos';
 import {Icon, Mark, type IconName} from './icons';
 
-const go = (path: string) => { location.hash = '#/' + path; };
 const route = () => { const [path, q = ''] = location.hash.replace(/^#\/?/, '').split('?'); return {path, query: new URLSearchParams(q).get('q') ?? ''}; };
-const time = (m: number) => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
-const kind = (t: {type: string}) => t.type === 'TV' ? 'series' : 'movie';
 /** How deep a page is, so the next one slides in from the right side. */
-const depth = (path: string) => !path ? 0 : ['search', 'library', 'services'].indexOf(path) + 1 || (path.endsWith('picks') ? 7 : path === 'together/partner' ? 6 : 5);
+const depth = (path: string) => !path ? 0 : ['search', 'library', 'services'].indexOf(path) + 1 || (path.endsWith('picks') ? 7 : path === 'together/partner' || path === 'duo' ? 6 : path === 'together/how' || path.startsWith('join') ? 4 : 5);
 
 export function App() {
   const [at, setAt] = useState(route);
@@ -45,24 +44,31 @@ export function App() {
   const pool = useMemo(() => TITLES.filter(t => ageOk(t, saved.age)), [saved.age]);
   const old = useMemo(() => new Set(Object.keys(tonight(saved.offered).before)), [saved.offered]);
   const batchFor = (s: Session): Batch => s.mode === 'solo' ? soloBatch(pool, services, library, s.a, s.shown, old) : coupleBatch(pool, services, library, s.a, s.b, s.shown, old);
-  const start = (mode: Session['mode']) => { setSession({mode, a: defaultPrefs(), b: defaultPrefs(), shown: [], now: []}); go(services.length ? (mode === 'solo' ? 'me' : 'together') : 'services'); };
+  const start = (mode: Session['mode']) => { setSession({mode, a: defaultPrefs(), b: defaultPrefs(), shown: [], now: []}); go(services.length ? (mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : 'services'); };
   const deal = (s: Session) => { const now = batchFor(s).picks.map(({title, ...p}) => ({...p, id: title.id}));
     setSession({...s, now}); setSaved(x => ({...x, offered: offer(x.offered, now.map(p => p.id))})); go(s.mode === 'solo' ? 'me/picks' : 'together/picks'); scrollTo(0, 0); };
   const setPrefs = (who: 'a' | 'b', p: Prefs) => { if (session) setSession({...session, [who]: p, shown: [], now: []}); };
 
+  const shine: Light = (p, i) => { setLit(p); setSpot(i); };
+  // What this phone adds to a room: never offer these, offer these last, stay below this rating.
+  const bring = () => ({age: saved.age, out: Object.entries(library).filter(([, e]) => e.status !== 'saved').map(([id]) => id), old: [...old]});
+
   let page: ComponentChildren;
   const {path} = at;
-  if (path === 'services') page = <Services on={services} toggle={toggle} age={saved.age} setAge={age => setSaved(s => ({...s, age}))} next={session && !session.now.length ? () => go(session.mode === 'solo' ? 'me' : 'together') : undefined} />;
+  if (path === 'services') page = <Services on={services} toggle={toggle} age={saved.age} setAge={age => setSaved(s => ({...s, age}))} next={session && !session.now.length ? () => go(session.mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : undefined} />;
   else if (path === 'library') page = <LibraryPage library={library} mark={mark} />;
   else if (path === 'search') page = <SearchPage query={at.query} services={services} library={library} mark={mark} />;
   else if (session && path === 'me') page = <Questions key="me" title="What’s the vibe tonight?" sub="Picks stick to your answers: Sci-Fi means only Sci-Fi." prefs={session.a} set={p => setPrefs('a', p)} button="Find my picks" next={() => deal({...session, shown: []})} />;
+  else if (session && path === 'together/how') page = <How bring={bring} services={services} />;
+  else if (path.startsWith('join/')) page = <Join code={path.slice(5)} bring={bring} />;
+  else if (path === 'duo') page = <Duo light={shine} spot={spot} library={library} mark={mark} offered={ids => setSaved(x => ({...x, offered: offer(x.offered, ids)}))} />;
   else if (session && path === 'together') page = <Questions key="a" couple title="You first. What’s the mood?" sub="Answer for yourself, then hand over. You don’t have to agree." prefs={session.a} set={p => setPrefs('a', p)} button="Next: hand over" next={() => go('together/partner')} />;
   else if (session && path === 'together/partner') page = <Questions key="b" couple title="Now your partner." sub="Pass the device over. What are they in the mood for?" prefs={session.b} set={p => setPrefs('b', p)} button="Find our match" next={() => deal({...session, shown: []})} />;
-  else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results pool={pool} age={saved.age} light={(p, i) => { setLit(p); setSpot(i); }} spot={spot} session={session} services={services} library={library} mark={mark} batchFor={batchFor} deal={deal} />;
-  else page = <Home pool={pool} light={(p, i) => { setLit(p); setSpot(i); }} services={services} start={start} />;
+  else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results pool={pool} age={saved.age} light={shine} spot={spot} session={session} services={services} library={library} mark={mark} batchFor={batchFor} deal={deal} />;
+  else page = <Home pool={pool} light={shine} services={services} start={start} />;
 
   const TABS: [string, string, IconName][] = [['', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['services', 'Services', 'services']];
-  const tab = TABS.findIndex(([p]) => p === path), glowing = !path || path.endsWith('picks');
+  const tab = TABS.findIndex(([p]) => p === path), glowing = !path || path.endsWith('picks') || path === 'duo';
   return <div class="shell">
     <div class="room" aria-hidden="true">{glowing && lit.map((p, i) => <img key={p} src={'https://image.tmdb.org/t/p/w92' + p} alt="" class={i === spot ? 'on' : ''} />)}</div>
     <header class="top"><a class="wordmark" href="#/" aria-label="TONIGHT, home"><Mark />Tonight</a></header>
@@ -70,7 +76,7 @@ export function App() {
     {!stored && <p class="note" role="alert">This browser isn’t letting TONIGHT save, so your library will be gone when you close it. Private browsing does this.</p>}
     <main key={path} class={side.current}>{page}</main>
     <footer>Where to watch: US, checked {CHECKED}, from <a href="https://www.justwatch.com/us" target="_blank" rel="noopener noreferrer">JustWatch</a> through TMDB. Things move, so check before you settle in.<br />
-      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.9, a prototype</footer>
+      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.10, a prototype</footer>
   </div>;
 }
 
@@ -82,7 +88,6 @@ function SearchBox({query = ''}: {query?: string}) {
     <button class="go" aria-label="Go"><Icon name="search" /></button></form>;
 }
 
-type Light = (posters: string[], spot: number) => void;
 /** Three well-known titles from your services, a different three each day. */
 function hero(pool: Title[], services: string[]) {
   const mine = pool.filter(t => ageOk(t, 2) && t.score >= 7.4 && (!services.length || t.subs.some(s => services.includes(s)))).sort((a, b) => b.votes - a.votes).slice(0, 60);
@@ -98,6 +103,7 @@ function Home({pool, services, start, light}: {pool: Title[]; services: string[]
     <div class="modes">
       <button class="mode" onClick={() => start('solo')}><span class="ticket"><span class="what"><b>Just Me</b><span>Three picks that fit your mood.</span></span><i>1</i></span></button>
       <button class="mode two" onClick={() => start('couple')}><span class="ticket under" /><span class="ticket"><span class="what"><b>Together</b><span>Something you’ll both want to watch.</span></span><i>2</i></span></button></div>
+    {myRoom() && <a class="resume" href="#/duo"><Icon name="two" />You’re picking together on two phones. <b>Go back to it</b></a>}
     <SearchBox />
     <section class="have"><h3>Your services</h3>{services.length
       ? <div class="logos">{services.map(s => <Logo key={s} name={s} />)}<a href="#/services">Change</a></div>
@@ -124,39 +130,6 @@ function CoverCheck() {
     {result && <p role="status">{result.length ? result.map(r => <span key={r}>{r}<br /></span>) : 'Testing…'}</p>}</details>;
 }
 
-function Choice<T extends string | number>({label, options, value, set, icons, slide}: {label: string; options: [T, string][]; value: T; set: (v: T) => void; icons?: boolean; slide?: boolean}) {
-  return <fieldset><legend>{label}</legend><div class={slide ? 'slide' : 'chips'} style={slide ? {'--n': options.length, '--at': options.findIndex(([v]) => v === value)} : undefined}>
-    {options.map(([v, l]) => <button key={v} type="button" class="chip" aria-pressed={v === value} onClick={() => set(v)}>{icons && <Icon name={v as IconName} />}{l}</button>)}</div></fieldset>;
-}
-function Questions({couple, title, sub, prefs, set, button, next}: {couple?: boolean; title: string; sub: string; prefs: Prefs; set: (p: Prefs) => void; button: string; next: () => void}) {
-  return <div class={'questions' + (couple ? ' blush' : '')}><h2 tabIndex={-1}>{title}</h2><p class="sub">{sub}</p>
-    <Choice icons label="Mood" options={MOODS.map(m => [m, m])} value={prefs.mood} set={mood => set({...prefs, mood})} />
-    <Choice slide label="Movie or series" options={[['Either', 'Either'], ['Movie', 'Movie'], ['TV', 'Series']]} value={prefs.type} set={type => set({...prefs, type})} />
-    <Choice label="Genre" options={GENRES.map(g => [g, g])} value={prefs.genre} set={genre => set({...prefs, genre})} />
-    <Choice slide label="Time, for the movie or one episode" options={[[30, '30 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours']]} value={prefs.limit} set={limit => set({...prefs, limit})} />
-    <div class="dock"><button class="primary wide" onClick={next}>{button}</button></div></div>;
-}
-
-type MarkProps = {library: ReturnType<typeof load>['library']; mark: (t: Title | {id: string}, s: Status) => void};
-function Marks({title, library, mark}: {title: Title} & MarkProps) {
-  const st = library[title.id]?.status;
-  return <div class="marks">{([['saved', 'Save', 'Saved'], ['watched', 'Watched', 'Watched'], ['skip', 'Not for me', 'Not for me']] as const).map(([s, off, on]) =>
-    <button key={s} aria-pressed={st === s} data-mark={s} onClick={() => mark(title, s)}><Icon name={s} />{st === s ? on : off}</button>)}</div>;
-}
-function Where({title, services}: {title: Title; services: string[]}) {
-  const mine = title.subs.filter(s => services.includes(s)), others = title.subs.filter(s => !services.includes(s));
-  const rows: [string, string[]][] = [['Free', title.free], ['Rent', title.rent], ['Buy', title.buy]];
-  const shops = rows.filter(([, l]) => l.length);
-  const service = (s: string) => title.links[s]
-    ? <a key={s} class="watch" href={title.links[s]} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title.name} on ${s}`}><Logo name={s} /><span><Icon name="play" />Open</span></a> : <Logo key={s} name={s} />;
-  return <div class="where">
-    {mine.length > 0 && <div><h4>Included with your subscription</h4><div class="logos">{mine.map(service)}</div></div>}
-    {others.length > 0 && <div><h4>{mine.length ? 'Also included with' : 'Included with a subscription to'}</h4><div class="logos">{others.map(service)}</div></div>}
-    {!title.subs.length && <p class="hint">Not included with any of the eight services right now.</p>}
-    {shops.length > 0 && <details><summary>{shops.map(r => r[0]).join(', ').replace(/, ([^,]*)$/, ' or $1').toLowerCase().replace(/^./, c => c.toUpperCase())}</summary>{shops.map(([n, l]) => <p key={n}><b>{n}</b> {l.join(', ')}</p>)}
-      <a href={`https://www.themoviedb.org/${title.type === 'TV' ? 'tv' : 'movie'}/${title.id.split('-').pop()}/watch?locale=US`} target="_blank" rel="noopener noreferrer">See every listing on TMDB</a></details>}</div>;
-}
-const Meta = ({t}: {t: Title}) => <p class="meta">{t.year} {kind(t)}, {time(t.minutes)}{t.type === 'TV' ? ' an episode' : ''}{t.cert && <> <span class="cert">{t.cert}</span></>}</p>;
 const FLAG = {saved: 'Saved', watched: 'Watched', skip: 'Not for me'};
 function Card({pick, services, place, spot, ...m}: {pick: Pick; services: string[]; place: number; spot: () => void} & MarkProps) {
   const t = pick.title, st = m.library[t.id]?.status;

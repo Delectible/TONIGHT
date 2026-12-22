@@ -22,7 +22,7 @@ This page wins where they differ.
   `CLOUDFLARE_API_TOKEN=proxy-injected` and `CLOUDFLARE_ACCOUNT_ID` (list the
   accounts with the API). Never touch the `darkroom-site` Worker or Duel's.
 - Checks: `npm run build`, `npm test`, `npm run e2e` (needs internet: it loads
-  the real covers). In Claude's cloud, Chromium is already there.
+  the real covers; starts the hosted version locally for the two-phone tests). In Claude's cloud, Chromium is already there.
 - `npm run catalog` refreshes titles and where they stream. In Claude's cloud
   put `NODE_USE_ENV_PROXY=1` in front, so the saved TMDB key is added.
 
@@ -36,6 +36,7 @@ This page wins where they differ.
   that isn't that title's own page.
 - Offer something outside a solo filter, or a Together title neither asked for.
 - Call people "Person 1" and "Person 2" on results.
+- Tell one phone in Together what the other answered or voted.
 - Mark a title watched because a link was opened.
 - Remove the TMDB, JustWatch and TVmaze credits in the footer: their terms.
 - Charge money or show ads before TMDB has agreed to a commercial licence.

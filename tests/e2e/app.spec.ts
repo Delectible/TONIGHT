@@ -70,7 +70,7 @@ test('runs out honestly and offers ways on', async ({page}) => {
 });
 
 test('Together, Romance and Horror: fair, labelled, real covers', async ({page}) => {
-  await open(page); await page.getByRole('button', {name: /Together/}).click();
+  await open(page); await page.getByRole('button', {name: /Together/}).click(); if (APP.startsWith('http')) await page.getByRole('button', {name: /One phone/}).click();
   await pick(page, 'Genre', 'Romance'); await pick(page, 'Mood', 'Relaxed'); await page.getByRole('button', {name: /hand over/}).click();
   await expect(page.getByRole('heading', {name: 'Now your partner.'})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Romance'})).toHaveAttribute('aria-pressed', 'false');

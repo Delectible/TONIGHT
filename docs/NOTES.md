@@ -65,3 +65,24 @@ an evening ends at 5 in the morning). Earlier ones go behind the rest.
 - Focus: our own cream mark, for the keyboard only.
 - On phones `.shell` clips sideways: without it a sliding page widens the
   layout and the tab bar jumps off screen.
+- Exception to "nothing moves by itself": the three card backs breathe while you
+  wait for the other phone.
+
+## Together on two phones
+- Rules: `src/core/room.ts` (pure, tested). Server: `site/room.js`, one
+  Cloudflare Durable Object per room, wiped after a day. Screens: `src/Duo.tsx`.
+  Only the hosted version has it; the downloaded file goes straight to one phone.
+- The server deals, so a phone never holds the other's answers or votes: `view()`
+  is everything a phone gets. Compromises say "leans your way / their way", not
+  which genre.
+- Services: those of whoever started it (that's usually the TV they'll use).
+  Watched and turned-down titles of both are left out; the lower age limit counts.
+- Votes: the first shared Yes ends it. Otherwise, once all votes are in: yes and
+  maybe, then two maybes; a No rules a title out. "Three more" carries the round
+  number, so two taps deal once.
+- Phones ask every 2 seconds while the screen is on (10 seconds after ten quiet
+  minutes). Two phones for ten minutes is about 600 requests; Cloudflare's free
+  plan has 100,000 a day.
+- A phone's key is in localStorage (`tonight_room`), the link holds only the room
+  code. An app on an iPhone's home screen keeps its own storage: a link opens in
+  Safari instead.

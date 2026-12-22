@@ -1,14 +1,14 @@
 {
   "name": "tonight",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.10.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "e2e": "playwright test",
-    "deploy": "npm run build && npx --yes wrangler@4 deploy",
+    "deploy": "npm run build && wrangler deploy",
     "catalog": "node scripts/build-catalog.mjs"
   },
   "dependencies": {
@@ -22,6 +22,7 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vite-plugin-singlefile": "^2.3.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }
