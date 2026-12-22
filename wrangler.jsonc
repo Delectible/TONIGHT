@@ -1,4 +1,4 @@
-// The proof-of-concept site: https://tonight.darkroomcamera.app (Cloudflare Worker "tonight").
+// The site: https://tonight.dingodigital.app, and its first address tonight.darkroomcamera.app, kept for now (Cloudflare Worker "tonight").
 // npm run deploy. The Darkroom site and Duel are separate and not touched by it.
 {
   "name": "tonight",
@@ -12,5 +12,5 @@
   "ratelimits": [{"name": "LIMIT", "namespace_id": "2001", "simple": {"limit": 300, "period": 60}}],
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{"pattern": "tonight.darkroomcamera.app", "custom_domain": true}]
+  "routes": [{"pattern": "tonight.dingodigital.app", "custom_domain": true}, {"pattern": "tonight.darkroomcamera.app", "custom_domain": true}]
 }

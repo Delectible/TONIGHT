@@ -12,13 +12,15 @@ This page wins where they differ.
 - Planner: https://claude.ai/artifact/35eS5vBphTu78hEhwhRocC. Do a round at the start
   (`docs/method/planner/README.md`).
 - Tests on: Luca's computer and phone (which ones: not said yet).
-- Live proof of concept: https://tonight.darkroomcamera.app, the Cloudflare
+- Live: https://tonight.dingodigital.app, and still at its first address,
+  https://tonight.darkroomcamera.app (Luca: keep it for now). Same site, but each
+  address has its own saved library on a phone. The Cloudflare
   Worker `tonight` (`wrangler.jsonc`, `site/worker.js`). Anyone with the address
   can open it; search engines are asked not to list it.
 - **"push"** = update the live site, only when Luca says it (agreed
   2026-12-22). Commits to `main` on GitHub don't change the site.
   `npm run deploy`, then
-  `APP=https://tonight.darkroomcamera.app/ npm run e2e`. In Claude's cloud set
+  `APP=https://tonight.dingodigital.app/ npm run e2e`. In Claude's cloud set
   `CLOUDFLARE_API_TOKEN=proxy-injected` and `CLOUDFLARE_ACCOUNT_ID` (list the
   accounts with the API). Never touch the `darkroom-site` Worker or Duel's.
 - Checks: `npm run build`, `npm test`, `npm run e2e` (needs internet: it loads

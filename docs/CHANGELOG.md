@@ -25,3 +25,5 @@
    privately, same three, a shared Yes wins.
 14. [ ] A server for live search and fresh availability.
 15. [ ] Seasons and episodes, in progress.
+16. [x] -> 0.10.0, 2026-12-22. Moved to tonight.dingodigital.app; the first
+   address stays for now.
