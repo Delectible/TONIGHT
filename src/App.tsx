@@ -173,7 +173,7 @@ function Results({pool, age, light, spot, session, services, library, mark, batc
   const row = useRef<HTMLDivElement>(null), posters = picks.map(p => p.title.poster);
   useLayoutEffect(() => { light(posters, 0); if (row.current) row.current.scrollLeft = 0; }, [now[0]?.id]);
   // On a phone the card in front lights the room.
-  const slid = () => { const el = row.current!, w = el.scrollWidth - el.clientWidth; if (w > 0 && picks.length) { const i = Math.round(el.scrollLeft / w * (picks.length - 1)); if (i !== spot) light(posters, i); } };
+  const slid = () => { const el = row.current; if (!el) return; const w = el.scrollWidth - el.clientWidth; if (w > 0 && picks.length) { const i = Math.round(el.scrollLeft / w * (picks.length - 1)); if (i !== spot) light(posters, i); } };
   const after: Session = {...session, shown: [...shown, ...now.map(p => p.id)]};
   const left = useMemo(() => { const n = batchFor(after); return n.picks.length + n.left; }, [session, services, library, pool]);
   const count = (c: Partial<Prefs>) => { const pa = {...a, ...c}, pb = {...b, ...c}; if (!couple) return soloPool(pool, services, library, pa).length; const p = couplePool(pool, services, library, pa, pb); return p.both.length + p.a.length + p.b.length; };

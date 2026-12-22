@@ -131,6 +131,12 @@ test('look: own fonts, no browser outline after a tap, a mark on the keyboard, c
   await expect(page.locator('.room img.on')).toHaveCount(1); const mark = page.locator('.card').first().locator('[data-mark=watched]'); await mark.click(); await expect(page.locator('.card').first().locator('.flag.watched')).toBeVisible();
 });
 
+test('leaving while the picks still swipe gives no error', async ({page}) => {
+  await open(page); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click(); await expect(page.locator('.card')).toHaveCount(3);
+  await page.evaluate(async () => { const c = document.querySelector('.cards')!; for (let i = 1; i < 12; i++) { c.scrollLeft = i * 40; c.dispatchEvent(new Event('scroll')); if (i === 6) location.hash = '#/library'; await new Promise(requestAnimationFrame); } c.dispatchEvent(new Event('scroll')); });
+  await expect(page.getByRole('heading', {name: 'Your library'})).toBeVisible();
+});
+
 test('the page never gets wider while it slides, so the tab bar stays put', async ({page}) => {
   await open(page); const wide = await page.evaluate(async () => { const start = innerWidth; let most = 0;
     for (const b of ['.mode', '.primary']) { document.querySelector<HTMLElement>(b)!.click(); const t = performance.now(); while (performance.now() - t < 900) { most = Math.max(most, innerWidth - start); await new Promise(requestAnimationFrame); } } return most; });
