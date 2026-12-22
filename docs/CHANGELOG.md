@@ -21,7 +21,7 @@
 10. [x] -> 0.9.0, 2026-12-22. Different picks each evening for the same answers.
 11. [x] -> 0.9.0, 2026-12-22. A highest age rating, with the services.
 12. [x] -> 0.9.0, 2026-12-22. Home screen icon on the hosted page.
-13. [~] 0.10.0, waits for a push. Together on two phones: send a link, answer
+13. [x] -> 0.10.0, 2026-12-22. Together on two phones: send a link, answer
    privately, same three, a shared Yes wins.
 14. [ ] A server for live search and fresh availability.
 15. [ ] Seasons and episodes, in progress.
