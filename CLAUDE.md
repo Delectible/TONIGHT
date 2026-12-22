@@ -9,6 +9,8 @@ This page wins where they differ.
 
 ## This project
 - Read `docs/VISION.md` first: what it's for and what's been decided.
+- Planner: https://claude.ai/artifact/35eS5vBphTu78hEhwhRocC. Do a round at the start
+  (`docs/method/planner/README.md`).
 - Tests on: Luca's computer and phone (which ones: not said yet).
 - **"push"** and **"publish"**: not agreed yet. There's no website; Luca gets
   `dist/index.html` as a file. Ask before hosting it anywhere.
