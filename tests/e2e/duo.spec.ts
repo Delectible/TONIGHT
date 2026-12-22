@@ -34,6 +34,8 @@ test('two phones: invite, answer privately, same three, a shared Yes wins on bot
   for (const p of [a, b]) await expect(p.locator('.card')).toHaveCount(3); const now = await ids(a); expect(await ids(b)).toEqual(now);
   for (const t of now.map(get)) { expect(t.genres.some(g => g === 'Romance' || g === 'Horror')).toBe(true); expect(t.subs.some(s => ['Netflix', 'Hulu', 'Disney+', 'HBO Max'].includes(s))).toBe(true); }
   await vote(a, 0, 'no'); await vote(a, 1, 'yes'); await vote(a, 2, 'maybe'); await expect(a.getByRole('heading', {name: 'Your votes are in.'})).toBeVisible(); await a.waitForTimeout(1200); await shot(a, 'voted');
+  // The chosen button stays readable under the finger or mouse that just tapped it.
+  await a.locator('.card').nth(2).locator('[data-vote=maybe]').hover(); await expect(a.locator('.card').nth(2).locator('[data-vote=maybe]')).toHaveCSS('background-color', 'rgb(255, 241, 217)');
   await expect(b.getByText('They’re done. Your turn.')).toBeVisible(); expect(await b.locator('[aria-pressed=true]').count()).toBe(0); expect(said.join()).not.toMatch(/Romance|"yes"|"maybe"/);
   await vote(b, 1, 'yes');
   for (const p of [a, b]) { await expect(p.getByRole('heading', {name: 'You both said yes.'})).toBeVisible(); await expect(p.getByRole('heading', {name: get(now[1]).name, exact: true})).toBeVisible(); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); }
