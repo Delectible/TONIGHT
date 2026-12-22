@@ -6,6 +6,8 @@ A small web app: TypeScript, Preact, Vite; builds to one HTML file.
 How we work: the Development Method, `docs/method/` (`METHOD.md`, and the
 matching topic in `LESSONS.md`). Run `docs/method/catch_up.sh` at the start.
 This page wins where they differ.
+The main copy of the method is in DingoDigital/dingodigital-site (Luca,
+2026-12-22): lessons go to that project's session, not to every project.
 
 ## This project
 - Read `docs/VISION.md` first: what it's for and what's been decided.
