@@ -1,0 +1,39 @@
+# TONIGHT: notes for Claude
+
+Helps one person or a couple choose one movie or series tonight, from the
+streaming services they already pay for. "Less scrolling. More watching."
+A small web app: TypeScript, Preact, Vite; builds to one HTML file.
+How we work: the Development Method, `docs/method/` (`METHOD.md`, and the
+matching topic in `LESSONS.md`). Run `docs/method/catch_up.sh` at the start.
+This page wins where they differ.
+
+## This project
+- Read `docs/VISION.md` first: what it's for and what's been decided.
+- Tests on: Luca's computer and phone (which ones: not said yet).
+- **"push"** and **"publish"**: not agreed yet. There's no website; Luca gets
+  `dist/index.html` as a file. Ask before hosting it anywhere.
+- Checks: `npm run build`, `npm test`, `npm run e2e` (needs internet: it loads
+  the real covers). In Claude's cloud, Chromium is already there.
+- `npm run catalog` refreshes titles and where they stream. In Claude's cloud
+  put `NODE_USE_ENV_PROXY=1` in front, so the saved TMDB key is added.
+
+## Never
+- Say covers, logos or anything visible are fixed without having looked at a
+  screenshot of the built file in a real browser. This went wrong in every
+  version before 0.8, and it's what Luca minds most.
+- Put a TMDB key in the app, the repo or a build. The repo is public.
+- Search for a cover by name. Covers come from the title's TMDB id.
+- Show availability that wasn't looked up, a made-up rating, or a "watch" link
+  that isn't that title's own page.
+- Offer something outside a solo filter, or a Together title neither asked for.
+- Call people "Person 1" and "Person 2" on results.
+- Mark a title watched because a link was opened.
+- Remove the TMDB, JustWatch and TVmaze credits in the footer: their terms.
+- Charge money or show ads before TMDB has agreed to a commercial licence.
+
+## Map
+- `docs/NOTES.md`: how each area works and why; read the section first.
+- `docs/CHANGELOG.md`: every request, numbered.
+- `src/core/`: rules without a screen (`engine.ts` picks, `search.ts`, `store.ts`).
+- `src/App.tsx`: every screen. `src/Poster.tsx`, `src/logos.tsx`.
+- `scripts/build-catalog.mjs` makes `src/data/catalog.json`.

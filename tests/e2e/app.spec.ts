@@ -1,0 +1,134 @@
+// Runs the built single file (npm run build first) the way it's really opened, with live covers.
+import {expect, test as base, type Page} from '@playwright/test';
+import fs from 'node:fs';
+const APP = 'file://' + process.cwd() + '/dist/index.html';
+const DATA = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')).titles as {id: string; name: string; poster: string; posterAlt?: string; genres: string[]; type: string; minutes: number; subs: string[]; legacyId?: string}[];
+const get = (id: string) => DATA.find(t => t.id === id)!;
+const ALL = ['Netflix', 'Hulu', 'Disney+', 'Prime Video', 'Apple TV', 'HBO Max', 'Peacock', 'Paramount+'];
+
+// Every test also fails on any script error or console error, unless it blocks the network itself.
+const test = base.extend<{errors: string[]}>({errors: [async ({page}, use, info) => {
+  const e: string[] = []; page.on('pageerror', x => e.push(String(x))); page.on('console', m => { if (m.type() === 'error') e.push(m.text()); });
+  await use(e); if (!info.title.includes('[blocked]')) expect(e).toEqual([]);
+}, {auto: true}]});
+
+/** The whole logo inside its tile, not cut off. */
+async function logosWhole(page: Page) {
+  const cut = await page.locator('.logo-tile').evaluateAll(a => a.filter(t => { const o = t.getBoundingClientRect(), i = t.querySelector('img')!.getBoundingClientRect(); return i.top < o.top || i.bottom > o.bottom || i.left < o.left || i.right > o.right || i.height < 15; }).map(t => t.querySelector('img')!.alt));
+  expect(cut).toEqual([]);
+}
+async function open(page: Page, services = ALL) {
+  // Set once, then reload: a script that runs on every load can overwrite what the app saved.
+  await page.goto(APP); await page.evaluate(s => { localStorage.tonight_v1 = JSON.stringify({services: s, library: {}}); }, services); await page.reload();
+}
+const pick = (page: Page, group: string, option: string) => page.getByRole('group', {name: group}).getByRole('button', {name: option, exact: true}).click();
+const cards = (page: Page) => page.locator('.card').evaluateAll(e => e.map(x => (x as HTMLElement).dataset.title!));
+/** Real pixels, and the picture belongs to that title's id. */
+async function coversReal(page: Page, scope = 'main', max = 99) {
+  const items = page.locator(`${scope} [data-title]`); const n = Math.min(await items.count(), max); expect(n).toBeGreaterThan(0);
+  for (let i = 0; i < n; i++) { const it = items.nth(i), img = it.locator('.poster img'), t = get((await it.getAttribute('data-title'))!);
+    await it.scrollIntoViewIfNeeded(); await expect(img, t.name).toBeVisible();
+    await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth), {message: t.name, timeout: 15000}).toBeGreaterThan(200);
+    expect(await img.getAttribute('src')).toContain(t.poster); expect(await img.getAttribute('alt')).toBe(t.name + ' poster'); }
+}
+const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+const shot = (page: Page, name: string) => page.screenshot({path: `shots/${test.info().project.name}-${name}.png`, fullPage: true});
+
+test('first run: choose services, then three real covers', async ({page}) => {
+  await page.goto(APP); await noSideScroll(page); await shot(page, 'home');
+  await page.getByRole('button', {name: /Just Me/}).click();
+  await expect(page.getByRole('button', {name: 'Choose at least one'})).toBeDisabled();
+  for (const s of ALL) { await page.getByRole('button', {name: s, exact: true}).click();
+    const logo = page.locator(`.service [data-logo="${s}"]`); await expect(logo).toBeVisible();
+    expect(await logo.evaluate((e: HTMLImageElement) => e.naturalWidth > 0 && e.src.startsWith('data:image/svg'))).toBe(true); }
+  await logosWhole(page); await shot(page, 'services'); await noSideScroll(page);
+  await page.getByRole('button', {name: 'Continue'}).click(); await noSideScroll(page); await shot(page, 'questions');
+  await page.getByRole('button', {name: 'Find my picks'}).click();
+  await expect(page.locator('.card')).toHaveCount(3); await coversReal(page); await logosWhole(page); await noSideScroll(page); await shot(page, 'solo');
+});
+
+for (const genre of ['Sci-Fi', 'Romance']) test(`${genre} movies stay ${genre} through five rounds, no repeats, real covers`, async ({page}) => {
+  await open(page); await page.getByRole('button', {name: /Just Me/}).click();
+  await pick(page, 'Genre', genre); await pick(page, 'Movie or series', 'Movie'); await pick(page, 'Time, for the movie or one episode', '2 hours');
+  await page.getByRole('button', {name: 'Find my picks'}).click();
+  const seen: string[] = [];
+  for (let i = 0; i < 5; i++) { if (i) await page.getByRole('button', {name: 'Three more'}).click();
+    await expect.poll(async () => (await cards(page)).some(x => seen.includes(x))).toBe(false);
+    const now = await cards(page); expect(now).toHaveLength(3);
+    for (const t of now.map(get)) { expect(t.genres).toContain(genre); expect(t.type).toBe('Movie'); expect(t.minutes).toBeLessThanOrEqual(120); }
+    await coversReal(page); seen.push(...now); }
+  expect(new Set(seen).size).toBe(15);
+});
+
+test('runs out honestly and offers ways on', async ({page}) => {
+  await open(page, ['Peacock']); await page.getByRole('button', {name: /Just Me/}).click();
+  await pick(page, 'Genre', 'Sports'); await pick(page, 'Movie or series', 'Movie'); await page.getByRole('button', {name: 'Find my picks'}).click();
+  for (let i = 0; i < 20; i++) { const more = page.getByRole('button', {name: /(Three|Two|One) more/}); if (!await more.count()) break; await more.click(); }
+  await expect(page.getByRole('status')).toContainText(/everything that fits|No titles/); await shot(page, 'runout');
+  await page.getByRole('button', {name: /Any genre \(\d+\)/}).click(); await expect(page.locator('.card')).toHaveCount(3);
+});
+
+test('Together, Romance and Horror: fair, labelled, real covers', async ({page}) => {
+  await open(page); await page.getByRole('button', {name: /Together/}).click();
+  await pick(page, 'Genre', 'Romance'); await pick(page, 'Mood', 'Relaxed'); await page.getByRole('button', {name: /hand over/}).click();
+  await expect(page.getByRole('heading', {name: 'Now your partner.'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Romance'})).toHaveAttribute('aria-pressed', 'false');
+  await pick(page, 'Genre', 'Horror'); await pick(page, 'Mood', 'Suspenseful'); await page.getByRole('button', {name: 'Find our match'}).click();
+  const all: string[] = [];
+  for (let i = 0; i < 4; i++) { if (i) { const b = (await cards(page))[0]; await page.getByRole('button', {name: 'Three more'}).click(); await expect.poll(async () => (await cards(page))[0]).not.toBe(b); }
+    const now = await cards(page); expect(now).toHaveLength(3); all.push(...now); await coversReal(page); await shot(page, 'together' + i);
+    expect(await page.locator('main').innerText()).not.toMatch(/person [12]/i); }
+  const g = all.map(x => get(x).genres); expect(g.every(x => x.includes('Romance') || x.includes('Horror'))).toBe(true);
+  expect(g.some(x => x.includes('Romance'))).toBe(true); expect(g.some(x => x.includes('Horror'))).toBe(true);
+});
+
+test('save, watched and not-for-me: cards hold still, survive reload, leave the picks', async ({page}) => {
+  await open(page); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click();
+  const before = await cards(page); await page.getByRole('button', {name: 'Three more'}).click(); await expect.poll(async () => (await cards(page))[0]).not.toBe(before[0]); const now = await cards(page);
+  const mark = (i: number, m: string) => page.locator('.card').nth(i).locator(`[data-mark=${m}]`).click();
+  await mark(0, 'saved'); await mark(1, 'watched'); await mark(2, 'skip'); expect(await cards(page)).toEqual(now);
+  await page.reload(); expect(await cards(page)).toEqual(now); await coversReal(page);
+  await page.getByRole('link', {name: 'Library'}).click();
+  for (const [i, s] of ['saved', 'watched', 'skip'].entries()) await expect(page.locator(`[data-shelf=${s}] [data-title="${now[i]}"]`)).toBeVisible();
+  await coversReal(page); await noSideScroll(page); await shot(page, 'library');
+  await page.locator('[data-shelf=watched]').getByRole('button', {name: 'Remove'}).click(); await expect(page.locator('[data-shelf=watched] [data-title]')).toHaveCount(0);
+});
+
+test('search: titles, actors, directors, producers, with real covers', async ({page}) => {
+  await open(page); await page.getByRole('link', {name: 'Search'}).click();await expect(page.getByRole('heading', {name: 'Search'})).toBeVisible();
+  for (const [q, person, title] of [['Knives Out', '', 'Knives Out'], ['Severance', '', 'Severance'], ['Adam Scott', 'Adam Scott', 'Severance'], ['Zendaya', 'Zendaya', 'Dune: Part Two'], ['director: Christopher Nolan', 'Christopher Nolan', 'Interstellar'], ['Denis Villeneuve', 'Denis Villeneuve', 'Arrival'], ['producer: Emma Thomas', 'Emma Thomas', 'Interstellar']]) {
+    await page.getByRole('searchbox').fill(q); await page.keyboard.press('Enter');
+    const scope = person ? page.locator(`[data-person="${person}"]`) : page.locator('main');
+    await expect(scope.getByRole('heading', {name: title, exact: true}).first()).toBeVisible(); await coversReal(page, person ? `[data-person="${person}"]` : 'main', 4);
+    if (q === 'Knives Out' || q === 'Adam Scott') { await shot(page, 'search-' + q.split(' ')[0]); await noSideScroll(page); } }
+  await page.getByRole('searchbox').fill('<img src=x onerror=alert(1)>'); await page.keyboard.press('Enter'); await expect(page.getByRole('status')).toContainText('Nothing for');
+});
+
+test('a tap is stored at once, even if the page closes in the same instant', async ({page}) => {
+  await open(page); await page.goto(APP + '#/search?q=Severance'); await expect(page.locator('[data-title="tmdb-tv-95396"]')).toBeVisible();
+  expect(await page.evaluate(() => { document.querySelector<HTMLElement>('[data-title="tmdb-tv-95396"] [data-mark=saved]')!.click(); return JSON.parse(localStorage.tonight_v1).library['tmdb-tv-95396']?.status; })).toBe('saved');
+});
+
+test('opening a title on its service is a safe link and marks nothing', async ({page}) => {
+  await open(page); await page.goto(APP + '#/search?q=Severance'); const a = page.locator('[data-title="tmdb-tv-95396"] a.watch').first();
+  expect(await a.getAttribute('href')).toMatch(/^https:\/\/tv\.apple\.com\/show\/.+/); expect(await a.getAttribute('rel')).toContain('noopener');
+  await a.evaluate(e => e.addEventListener('click', x => x.preventDefault())); await a.click();
+  expect(await page.evaluate(() => JSON.parse(localStorage.tonight_v1).library)).toEqual({});
+});
+
+test('back goes up a step, not out of the app', async ({page}) => {
+  await open(page); await page.getByRole('button', {name: /Just Me/}).click(); await pick(page, 'Genre', 'Drama'); await page.getByRole('button', {name: 'Find my picks'}).click();
+  await expect(page.locator('.card')).toHaveCount(3); await page.goBack(); await expect(page.getByRole('button', {name: 'Drama'})).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack(); await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+});
+
+test('main cover address down: a spare one shows [blocked]', async ({page}) => {
+  await page.route(/image\.tmdb\.org\/t\/p\/w500\/[^?]*$/, r => r.abort()); await open(page); await page.goto(APP + '#/search?q=Severance');
+  const img = page.locator('[data-title="tmdb-tv-95396"] .poster img'); await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth), {timeout: 15000}).toBeGreaterThan(200); expect(await img.getAttribute('src')).toContain('w342');
+});
+test('no internet: says so, layout and buttons still work [blocked]', async ({page}) => {
+  await page.route(/^https?:/, r => r.abort()); await open(page); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click();
+  await expect(page.locator('.poster.missing')).toHaveCount(3, {timeout: 15000}); await noSideScroll(page); await shot(page, 'offline');
+  await page.getByRole('button', {name: 'Three more'}).click(); await expect(page.locator('.card')).toHaveCount(3);
+  await page.getByRole('link', {name: 'Services'}).click(); await page.getByText('Covers not showing?').click(); await page.getByRole('button', {name: 'Test the covers'}).click(); await expect(page.getByRole('status')).toContainText(/TMDB.*(blocked|offline)/);
+});

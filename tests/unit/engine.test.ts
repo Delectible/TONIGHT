@@ -1,0 +1,85 @@
+import {describe, expect, it} from 'vitest';
+import {TITLES} from '../../src/data';
+import {coupleBatch, coupleSide, loosen, soloBatch, soloPool} from '../../src/core/engine';
+import {GENRES, MOODS, SERVICES, defaultPrefs, type Library, type Prefs, type Title} from '../../src/core/types';
+
+const P = (x: Partial<Prefs> = {}): Prefs => ({...defaultPrefs(), ...x});
+const ALL = [...SERVICES] as string[];
+const ids = (b: {picks: {title: Title}[]}) => b.picks.map(p => p.title.id);
+function runOut(deal: (shown: string[]) => ReturnType<typeof soloBatch>) {
+  const shown: string[] = [], rounds: ReturnType<typeof soloBatch>[] = [];
+  for (;;) { const b = deal(shown); if (!b.picks.length) return {shown, rounds}; rounds.push(b); shown.push(...ids(b)); if (rounds.length > 600) throw new Error('never ends'); }
+}
+
+describe('Just Me', () => {
+  it('keeps every filter, for every genre, type and time', () => {
+    for (const genre of GENRES) for (const type of ['Either', 'Movie', 'TV'] as const) for (const limit of [30, 60, 120, 180]) {
+      const p = P({genre, type, limit}), services = ['Netflix', 'Peacock'];
+      for (const t of soloPool(TITLES, services, {}, p)) {
+        if (genre !== 'Any') expect(t.genres).toContain(genre);
+        if (type !== 'Either') expect(t.type).toBe(type);
+        expect(t.minutes).toBeLessThanOrEqual(limit);
+        expect(t.subs.some(s => services.includes(s))).toBe(true);
+      }
+    }
+  });
+  it.each(['Sci-Fi', 'Romance'])('%s: Three more never repeats, never leaves the genre, and ends having shown everything', genre => {
+    const p = P({genre}), {shown, rounds} = runOut(s => soloBatch(TITLES, ALL, {}, p, s));
+    expect(new Set(shown).size).toBe(shown.length);
+    expect(shown.length).toBe(soloPool(TITLES, ALL, {}, p).length);
+    expect(rounds.slice(0, -1).every(r => r.picks.length === 3)).toBe(true);
+    expect(rounds.flatMap(r => r.picks).every(x => x.title.genres.includes(genre))).toBe(true);
+    expect(rounds.at(-1)!.left).toBe(0);
+  });
+  it('leaves out watched and turned-down titles, keeps saved ones', () => {
+    const p = P(), [a, b, c] = soloPool(TITLES, ALL, {}, p);
+    const e = (t: Title, status: 'watched' | 'skip' | 'saved') => ({status, at: 0, name: t.name, type: t.type, year: t.year, poster: t.poster});
+    const lib: Library = {[a.id]: e(a, 'watched'), [b.id]: e(b, 'skip'), [c.id]: e(c, 'saved')};
+    const pool = soloPool(TITLES, ALL, lib, p).map(t => t.id);
+    expect(pool).not.toContain(a.id); expect(pool).not.toContain(b.id); expect(pool).toContain(c.id);
+  });
+  it('gives nothing rather than something wrong', () => {
+    expect(soloBatch(TITLES, [], {}, P(), []).picks).toEqual([]);
+    expect(soloBatch(TITLES.slice(0, 0), ALL, {}, P(), []).picks).toEqual([]);
+  });
+  it('only claims a mood the title has', () => {
+    for (const mood of MOODS) for (const x of soloBatch(TITLES, ALL, {}, P({mood}), []).picks)
+      if (x.reason.includes(`a ${mood.toLowerCase()} mood`)) expect(x.title.moods).toContain(mood);
+  });
+});
+
+describe('Together', () => {
+  const romance = P({genre: 'Romance', mood: 'Relaxed'}), horror = P({genre: 'Horror', mood: 'Suspenseful'});
+  it('never offers a title that matches neither, and labels each one truthfully', () => {
+    const {shown, rounds} = runOut(s => coupleBatch(TITLES, ALL, {}, romance, horror, s));
+    expect(new Set(shown).size).toBe(shown.length);
+    for (const x of rounds.flatMap(r => r.picks)) {
+      const r = x.title.genres.includes('Romance'), h = x.title.genres.includes('Horror');
+      expect(r || h).toBe(true); expect(x.shared).toBe(r && h);
+      expect(x.label).toMatch(x.shared ? /Shared Match/ : /Compromise|Option/);
+    }
+  });
+  it('takes turns when wishes differ', () => {
+    const {rounds} = runOut(s => coupleBatch(TITLES, ALL, {}, romance, horror, s));
+    let a = 0, b = 0;
+    for (const x of rounds.slice(0, 8).flatMap(r => r.picks)) { const s = coupleSide(x.title, romance, horror); if (s === 'a') a++; if (s === 'b') b++; expect(Math.abs(a - b)).toBeLessThanOrEqual(1); }
+    expect(a + b).toBeGreaterThan(6);
+  });
+  it('gives the same titles whoever answers first', () => {
+    const x = P({genre: 'Comedy', mood: 'Funny'}), y = P({genre: 'Drama', mood: 'Clever'});
+    expect(ids(coupleBatch(TITLES, ALL, {}, x, y, []))).toEqual(ids(coupleBatch(TITLES, ALL, {}, y, x, [])));
+  });
+  it('holds to the shorter time and handles movie against series', () => {
+    const {rounds} = runOut(s => coupleBatch(TITLES, ALL, {}, P({type: 'Movie', limit: 120}), P({type: 'TV', limit: 60}), s));
+    expect(rounds.flatMap(r => r.picks).every(x => x.title.minutes <= 60 && !x.shared)).toBe(true);
+  });
+  it('never mentions a person by number', () => {
+    const {rounds} = runOut(s => coupleBatch(TITLES, ALL, {}, romance, horror, s));
+    for (const x of rounds.flatMap(r => r.picks)) expect(x.label + x.reason).not.toMatch(/person|partner|\b[12]\b/i);
+  });
+});
+
+it('only suggests loosening that really gives more', () => {
+  const p = P({genre: 'Sports', type: 'Movie', limit: 60}), n = (c: Partial<Prefs>) => soloPool(TITLES, ['Peacock'], {}, {...p, ...c}).length;
+  for (const o of loosen(n, [p])) expect(o.total).toBeGreaterThan(n({}));
+});

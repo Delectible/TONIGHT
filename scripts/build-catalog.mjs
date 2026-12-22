@@ -1,0 +1,85 @@
+// Builds src/data/catalog.json: npm run catalog
+// Needs TMDB access: TMDB_TOKEN, or a proxy that adds the credential (Claude's cloud sessions).
+// Everything is matched by id (TMDB -> IMDb -> TVmaze / Wikidata); nothing is searched by name.
+// Answers are cached in data/cache for a day, so a stopped run carries on. FRESH=1 ignores the cache.
+import fs from 'node:fs';import crypto from 'node:crypto';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));const DAY=864e5;
+fs.mkdirSync('data/cache',{recursive:true});
+async function get(url,opt={}){const f='data/cache/'+crypto.createHash('md5').update(url+(opt.body||'')).digest('hex')+'.json';
+  if(!process.env.FRESH&&fs.existsSync(f)&&Date.now()-fs.statSync(f).mtimeMs<DAY)return JSON.parse(fs.readFileSync(f));
+  for(let i=0;;i++){let r;try{r=await fetch(url,{signal:AbortSignal.timeout(20000),...opt,headers:{'User-Agent':'tonight-prototype/0.8',...opt.headers}})}catch(e){if(i>4)throw e;await sleep(1000);continue}
+    if(r.ok||r.status===404){const d=r.ok?await r.json():null;fs.writeFileSync(f,JSON.stringify(d));return d}
+    if(i>6||r.status===401)throw new Error(r.status+' '+url);await sleep(1500*(i+1))}}
+const auth=process.env.TMDB_TOKEN?{Authorization:'Bearer '+process.env.TMDB_TOKEN}:{};
+const tmdb=(p,q={})=>get('https://api.themoviedb.org/3/'+p+'?'+new URLSearchParams({language:'en-US',...q}),{headers:auth});
+async function pool(items,n,fn){const out=[];let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;out[k]=await fn(items[k])}}));return out}
+const uniq=a=>[...new Set(a)];
+
+// TMDB / JustWatch US provider ids for each service. Add-on "channels" don't count as having the service.
+const SERVICES={Netflix:[8,1796],Hulu:[15],'Disney+':[337],'Prime Video':[9,2100],'Apple TV':[350],'HBO Max':[1899],Peacock:[386,387],'Paramount+':[2303,2616]};
+const serviceOf=id=>Object.keys(SERVICES).find(s=>SERVICES[s].includes(id));
+const seeds=JSON.parse(fs.readFileSync('data/seeds.json'));
+const want=new Map(seeds.map(s=>[(s.type==='TV'?'tv':'movie')+'/'+s.tmdb,s]));
+
+// 1. What each service carries today, best known first
+const lists=[];for(const ids of Object.values(SERVICES)){for(const [kind,pages] of [['movie',4],['tv',3]])for(let page=1;page<=pages;page++)lists.push([kind,{watch_region:'US',with_watch_providers:ids.join('|'),with_watch_monetization_types:'flatrate',sort_by:'vote_count.desc','vote_average.gte':'6',include_adult:'false',page}])}
+// ...and enough of the smaller genres that a strict filter has something to show
+const all=Object.values(SERVICES).flat().join('|');
+for(const g of [10749,878,27,99,36,10402,10751,14,9648])for(const page of [1,2,3])lists.push(['movie',{watch_region:'US',with_watch_providers:all,with_watch_monetization_types:'flatrate',sort_by:'vote_count.desc','vote_average.gte':'6',with_genres:g,page}]);
+for(const g of [10764,99,10751,9648,10765])for(const page of [1,2])lists.push(['tv',{watch_region:'US',with_watch_providers:all,with_watch_monetization_types:'flatrate',sort_by:'vote_count.desc','vote_average.gte':'6',with_genres:g,page}]);
+await pool(lists,8,async([kind,q])=>{for(const x of (await tmdb('discover/'+kind,q)).results)if(!want.has(kind+'/'+x.id))want.set(kind+'/'+x.id,null)});
+console.log(want.size,'titles to read');
+
+// 2. Details, all in one call per title
+const got=await pool([...want.keys()],8,async k=>[k,await tmdb(k,{append_to_response:k.startsWith('tv')?'aggregate_credits,content_ratings,external_ids,keywords,watch/providers':'credits,release_dates,external_ids,keywords,watch/providers'})]);
+
+// 3. TVmaze genres: TMDB lumps "Sci-Fi & Fantasy" together and has no romance or horror for series
+const maze={};let t0=Date.now();
+await pool(got.filter(([k,d])=>d&&k.startsWith('tv')&&d.external_ids?.imdb_id),3,async([k,d])=>{maze[k]=await get('https://api.tvmaze.com/lookup/shows?imdb='+d.external_ids.imdb_id)});
+console.log('TVmaze',Object.values(maze).filter(Boolean).length,Math.round((Date.now()-t0)/1000)+'s');
+
+// 4. Title pages on each service, from Wikidata, by TMDB id
+const LINK={P1874:['Netflix','https://www.netflix.com/title/'],P6466:['Hulu','https://www.hulu.com/movie/'],P6467:['Hulu','https://www.hulu.com/series/'],P7595:['Disney+','https://www.disneyplus.com/movies/wd/'],P7596:['Disney+','https://www.disneyplus.com/series/wp/'],P9586:['Apple TV','https://tv.apple.com/movie/'],P9751:['Apple TV','https://tv.apple.com/show/'],P8298:['HBO Max','https://play.hbomax.com/'],P8055:['Prime Video','https://www.amazon.com/gp/video/detail/']};
+const links={};
+for(const [kind,prop] of [['movie','P4947'],['tv','P4983']]){const ids=[...want.keys()].filter(k=>k.startsWith(kind+'/')).map(k=>k.split('/')[1]);
+  for(let i=0;i<ids.length;i+=250){const q=`SELECT ?id ?p ?v WHERE { VALUES ?id {${ids.slice(i,i+250).map(x=>`"${x}"`).join(' ')}} ?f wdt:${prop} ?id. VALUES ?p {${Object.keys(LINK).map(p=>'wdt:'+p).join(' ')}} ?f ?p ?v }`;
+    const d=await get('https://query.wikidata.org/sparql',{method:'POST',body:new URLSearchParams({query:q}).toString(),headers:{Accept:'application/sparql-results+json','Content-Type':'application/x-www-form-urlencoded'}});
+    for(const b of d.results.bindings){const [svc,base]=LINK[b.p.value.split('/').pop()];(links[kind+'/'+b.id.value]??={})[svc]??=base+b.v.value}}}
+
+const G={28:'Action',12:'Adventure',16:'Animation',35:'Comedy',80:'Crime',99:'Documentary',18:'Drama',10751:'Family',14:'Fantasy',36:'History',27:'Horror',10402:'Musical',9648:'Mystery',10749:'Romance',878:'Sci-Fi',53:'Thriller',10759:'Action',10762:'Family',10764:'Reality'};
+const MG={'Science-Fiction':'Sci-Fi',Action:'Action',Adventure:'Adventure',Comedy:'Comedy',Crime:'Crime',Drama:'Drama',Family:'Family',Fantasy:'Fantasy',History:'History',Horror:'Horror',Music:'Musical',Mystery:'Mystery',Romance:'Romance',Sports:'Sports',Thriller:'Thriller'};
+const HOST={'tv.apple.com':'Apple TV','www.netflix.com':'Netflix','www.hulu.com':'Hulu','www.disneyplus.com':'Disney+','www.peacocktv.com':'Peacock','www.paramountplus.com':'Paramount+','www.hbomax.com':'HBO Max','play.hbomax.com':'HBO Max'};
+function moodsFor(g){const h=x=>g.includes(x),dark=h('Horror')||h('Thriller')||h('Crime');return uniq([
+  h('Comedy')&&'Funny',(h('Family')||h('Animation')||h('Romance')||h('Musical')||(h('Comedy')&&!h('Action')))&&!dark&&'Relaxed',
+  (dark||h('Mystery'))&&'Suspenseful',(h('Action')||h('Adventure')||h('Sports'))&&'Exciting',
+  (h('Mystery')||h('Documentary')||h('History')||(h('Sci-Fi')&&h('Drama')))&&'Clever'].filter(Boolean))}
+const problems=[],out=[];
+for(const [k,d] of got){const s=want.get(k);if(!d){problems.push('gone from TMDB: '+k);continue}
+  const tv=k.startsWith('tv'),m=maze[k],name=tv?d.name:d.title,year=+(tv?d.first_air_date:d.release_date||'').slice(0,4);
+  if(s&&Math.abs(year-s.year)>1)problems.push(`year ${s.name} ${s.year} vs ${name} ${year}`);
+  if(s&&name.toLowerCase().replace(/[^a-z0-9]/g,'')!==s.name.toLowerCase().replace(/[^a-z0-9]/g,''))problems.push(`name "${s.name}" vs "${name}"`);
+  const offers=d['watch/providers']?.results?.US||{};
+  const subs=uniq((offers.flatrate||[]).map(p=>serviceOf(p.provider_id)).filter(Boolean));
+  const shop=key=>uniq((offers[key]||[]).map(p=>p.provider_name));
+  const genres=uniq([...d.genres.filter(g=>g.id!==10765).map(g=>G[g.id]).filter(Boolean),...(m?m.genres.map(g=>MG[g]).filter(Boolean):[]),
+    ...((tv?d.keywords.results:d.keywords.keywords).some(w=>/^(sports?|american football|basketball|baseball|boxing|football \(soccer\)|soccer|ice hockey|motorsport|rock climbing|sports documentary)$/i.test(w.name))?['Sports']:[])]);
+  if(tv&&!m&&d.genres.some(g=>g.id===10765))genres.push('Fantasy','Sci-Fi');
+  const minutes=tv?(m?.averageRuntime||m?.runtime||d.episode_run_time?.[0]||d.last_episode_to_air?.runtime||0):d.runtime;
+  if(!d.poster_path||!minutes||!genres.length||!d.overview||!year){problems.push('left out, incomplete: '+name);continue}
+  if(!s&&!subs.length)continue;
+  const crew=tv?(d.aggregate_credits?.crew||[]).map(c=>({name:c.name,jobs:c.jobs.map(j=>j.job),n:c.total_episode_count})).sort((a,b)=>b.n-a.n):d.credits.crew.map(c=>({name:c.name,jobs:[c.job]}));
+  const by=re=>uniq(crew.filter(c=>c.jobs.some(j=>re.test(j))).map(c=>c.name));
+  const cert=tv?d.content_ratings?.results?.find(r=>r.iso_3166_1==='US')?.rating:d.release_dates?.results?.find(r=>r.iso_3166_1==='US')?.release_dates.map(r=>r.certification).find(Boolean);
+  const L={...(links[k]||{})};try{const h=HOST[new URL(m.officialSite).host];if(h&&new URL(m.officialSite).pathname.length>3)L[h]??=m.officialSite}catch{}
+  out.push({id:`tmdb-${tv?'tv':'movie'}-${d.id}`,...(s?{legacyId:s.legacyId}:{}),name,type:tv?'TV':'Movie',year,genres,moods:s?uniq([...s.moods,...moodsFor(genres)]).slice(0,4):moodsFor(genres),minutes,
+    about:d.overview.length>230?d.overview.slice(0,230).replace(/\s+\S*$/,'')+'…':d.overview,cert:cert||'',score:+d.vote_average.toFixed(1),votes:d.vote_count,poster:d.poster_path,...(m?.image?{posterAlt:m.image.medium}:{}),
+    subs,free:uniq([...shop('free'),...shop('ads')]).slice(0,4),rent:shop('rent').slice(0,5),buy:shop('buy').slice(0,5),links:Object.fromEntries(subs.filter(x=>L[x]).map(x=>[x,L[x]])),
+    actors:uniq((tv?d.aggregate_credits?.cast||[]:d.credits.cast).map(c=>c.name)).slice(0,12),directors:by(/^(Co-)?Director$/).slice(0,8),producers:uniq([...(d.created_by||[]).map(c=>c.name),...by(/^(Executive |Co-)?Producer$/)]).slice(0,8)})}
+fs.mkdirSync('src/data',{recursive:true});
+fs.writeFileSync('src/data/catalog.json','{"checked":"'+new Date().toISOString().slice(0,10)+'","region":"US","titles":[\n'+out.map(x=>JSON.stringify(x)).join(',\n')+'\n]}\n');
+const n=f=>out.filter(f).length;
+console.log(out.length,'titles',n(x=>x.type==='Movie'),'movies',n(x=>x.type==='TV'),'TV;',Math.round(fs.statSync('src/data/catalog.json').size/1024)+'KB; with a title link',n(x=>Object.keys(x.links).length));
+for(const s of Object.keys(SERVICES))console.log(' ',s,n(x=>x.subs.includes(s)));
+console.log(uniq(out.flatMap(x=>x.genres)).sort().map(g=>g+' '+n(x=>x.genres.includes(g))).join(', '));
+console.log('samples not on any of the 8 today:',out.filter(x=>x.legacyId&&!x.subs.length).map(x=>x.name).join(', '));
+console.log(problems.join('\n'));

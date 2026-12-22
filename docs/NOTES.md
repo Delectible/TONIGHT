@@ -1,0 +1,50 @@
+# Notes
+
+## Catalog
+`npm run catalog` asks TMDB what each of the eight services carries in the US
+(best known first, plus more of the thinner genres), adds the 116 titles of the
+old prototype (`data/seeds.json`), and reads each title by id. About 1,350
+titles, ~80 s; answers are kept in `data/cache` for a day.
+- **It's a snapshot.** `checked` is shown in the footer. Refresh it before
+  anyone relies on it. TMDB allows keeping its data for six months at most.
+- A service counts only through its own subscription. Add-on channels ("HBO Max
+  Amazon Channel") don't. Paramount+ includes titles that need the Premium plan.
+- TMDB mixes sci-fi with fantasy for series and has no romance or horror there,
+  so series also get TVmaze's genres.
+- Moods are derived from genres (`moodsFor`), plus hand-set ones on the old
+  titles. They're a rough guess.
+- `links` are title pages from Wikidata ids and TVmaze. They're only kept when
+  the title is on that service now. They haven't all been opened. Prime Video,
+  Peacock and Paramount+ have few.
+
+## Covers
+`Poster.tsx` loads from TMDB's image server by the title's own poster path:
+two sizes, then TVmaze's picture (series), then one late retry. Only then the
+name with "Cover didn't load". Services > "Covers not showing?" tests the
+sources on the user's device. `node scripts/check-live.mjs` asks for every one.
+
+**Why 0.7 had none:** movie covers came from a live name search at Apple's
+iTunes, which now returns no movies, and whose answer the browser refuses to
+let the page read. 38 of 39 movies failed; all 77 series worked (TVmaze).
+
+## Logos
+Current wordmarks as on Wikimedia Commons, Dec 2026, unchanged, on white tiles:
+Netflix 2015 logo, Hulu logo (2018), Disney+ 2024, Prime Video logo (2024),
+Apple TV logo, HBO Max May 2025 (Horizontal), NBCUniversal Peacock Logo (2026),
+Paramount+ logo. They're trademarks: check each service's rules before going
+public.
+
+## Picking (`engine.ts`)
+- Hard for everyone: on a service you have, fits the time, not watched, not
+  turned down. Solo: genre and type too.
+- Three places: the strongest match, the best known of the next 25, and one as
+  unlike the first as possible. Not two from one film series, if avoidable.
+- Together: the shorter time counts. A title fits a person by genre and type.
+  Both > one > never neither. Compromises alternate, counted over all rounds.
+- Cards are stored as dealt, so saving or reloading doesn't reshuffle them.
+- When it runs out it says so and offers looser answers with real counts.
+
+## Storage
+`tonight_v1` in localStorage, written in the tap itself (writing after the
+redraw lost saves when the page closed at once). Reads the old `tonight_v03_*`
+keys once. The current round is in sessionStorage.
