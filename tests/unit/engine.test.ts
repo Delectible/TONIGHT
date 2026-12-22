@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {TITLES} from '../../src/data';
 import {coupleBatch, coupleSide, loosen, soloBatch, soloPool} from '../../src/core/engine';
-import {GENRES, MOODS, SERVICES, defaultPrefs, type Library, type Prefs, type Title} from '../../src/core/types';
+import {nightOf, offer, tonight} from '../../src/core/store';
+import {GENRES, MOODS, SERVICES, ageOk, defaultPrefs, type Library, type Prefs, type Title} from '../../src/core/types';
 
 const P = (x: Partial<Prefs> = {}): Prefs => ({...defaultPrefs(), ...x});
 const ALL = [...SERVICES] as string[];
@@ -82,4 +83,27 @@ describe('Together', () => {
 it('only suggests loosening that really gives more', () => {
   const p = P({genre: 'Sports', type: 'Movie', limit: 60}), n = (c: Partial<Prefs>) => soloPool(TITLES, ['Peacock'], {}, {...p, ...c}).length;
   for (const o of loosen(n, [p])) expect(o.total).toBeGreaterThan(n({}));
+});
+
+describe('Another evening', () => {
+  it('puts what was offered before behind everything else, but never loses it', () => {
+    const p = P({genre: 'Sci-Fi'}), first = runOut(s => soloBatch(TITLES, ALL, {}, p, s)).shown, old = new Set(first.slice(0, 30));
+    const {shown, rounds} = runOut(s => soloBatch(TITLES, ALL, {}, p, s, old));
+    expect(new Set(shown)).toEqual(new Set(first)); expect(shown.slice(0, first.length - 30).some(t => old.has(t))).toBe(false);
+    for (const x of rounds.flatMap(r => r.picks)) expect(x.reason.includes('offered this one lately')).toBe(old.has(x.title.id));
+  });
+  it('Together too', () => {
+    const a = P({genre: 'Comedy'}), b = P({genre: 'Drama'}), one = ids(coupleBatch(TITLES, ALL, {}, a, b, []));
+    expect(ids(coupleBatch(TITLES, ALL, {}, a, b, [], new Set(one))).some(t => one.includes(t))).toBe(false);
+  });
+  it('an evening runs past midnight, and is forgotten after two weeks', () => {
+    expect(nightOf(new Date(2026, 11, 23, 1))).toBe(nightOf(new Date(2026, 11, 22, 20))); expect(nightOf(new Date(2026, 11, 23, 20))).toBe(nightOf(new Date(2026, 11, 22, 20)) + 1);
+    const o = offer({night: 0, tonight: [], before: {}}, ['x'], 100); expect(tonight(o, 100).before).toEqual({}); expect(tonight(o, 101).before).toEqual({x: 100}); expect(tonight(tonight(o, 101), 115).before).toEqual({});
+  });
+});
+describe('Age limit', () => {
+  it('knows every rating in the catalog, and leaves unrated titles out', () => {
+    for (const t of TITLES) { expect(ageOk(t, 3)).toBe(true); if (!t.cert || t.cert === 'NR') expect(ageOk(t, 2)).toBe(false); }
+    expect(ageOk({cert: 'R'}, 2)).toBe(false); expect(ageOk({cert: 'TV-14'}, 2)).toBe(true); expect(ageOk({cert: 'PG-13'}, 1)).toBe(false); expect(ageOk({cert: 'TV-Y7'}, 0)).toBe(true);
+  });
 });

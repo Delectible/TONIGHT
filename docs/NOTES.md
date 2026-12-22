@@ -48,3 +48,20 @@ public.
 `tonight_v1` in localStorage, written in the tap itself (writing after the
 redraw lost saves when the page closed at once). Reads the old `tonight_v03_*`
 keys once. The current round is in sessionStorage.
+`offered` holds what was dealt tonight and on the evenings before (two weeks;
+an evening ends at 5 in the morning). Earlier ones go behind the rest.
+
+## Look
+- One idea: cinema tickets. Main buttons have punched edges; Just Me is one
+  ticket, Together a pair. Amber (`--bulb`) = chosen or go; blush = Together,
+  through `--pick`. Text cream, quiet text lilac. All in `src/style.css`.
+- Type: Rakkas (drawn after film-poster lettering) for titles and main buttons,
+  Familjen Grotesk for the rest. Both SIL OFL, built into the page.
+- Icons: one hand-drawn set in `src/icons.tsx`. Home screen icons:
+  `node scripts/build-icons.mjs` writes `site/icon-*.png`.
+- Motion answers a tap or shows the reveal; nothing moves by itself. A cover
+  stays face down until its picture has loaded. Pages slide the way you go.
+  "Reduce motion" turns all of it off.
+- Focus: our own cream mark, for the keyboard only.
+- On phones `.shell` clips sideways: without it a sliding page widens the
+  layout and the tab bar jumps off screen.

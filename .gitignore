@@ -3,3 +3,4 @@ dist
 data/cache
 test-results
 shots
+.wrangler

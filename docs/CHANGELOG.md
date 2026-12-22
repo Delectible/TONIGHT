@@ -15,6 +15,12 @@
 7. [x] -> 0.8.0, 2026-12-22. Rebuilt as a tested project; moved to its own repo.
 8. [x] -> 0.8.0, 2026-12-22. Live at tonight.darkroomcamera.app as a proof of
    concept.
-9. [ ] Together on two phones, joined by a link.
-10. [ ] A server for live search and fresh availability.
-11. [ ] Seasons and episodes, in progress.
+9. [x] -> 0.9.0, 2026-12-22. New look: tickets, film-poster lettering, covers
+   that turn over, the room lit by the cover, a tab bar and side-to-side picks
+   on phones. No browser outline or blue flash after a tap.
+10. [x] -> 0.9.0, 2026-12-22. Different picks each evening for the same answers.
+11. [x] -> 0.9.0, 2026-12-22. A highest age rating, with the services.
+12. [x] -> 0.9.0, 2026-12-22. Home screen icon on the hosted page.
+13. [ ] Together on two phones, joined by a link.
+14. [ ] A server for live search and fresh availability.
+15. [ ] Seasons and episodes, in progress.

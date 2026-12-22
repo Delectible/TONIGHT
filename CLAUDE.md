@@ -15,8 +15,9 @@ This page wins where they differ.
 - Live proof of concept: https://tonight.darkroomcamera.app, the Cloudflare
   Worker `tonight` (`wrangler.jsonc`, `site/worker.js`). Anyone with the address
   can open it; search engines are asked not to list it.
-- **"push"** and **"publish"**: not agreed yet (asked on the planner). Until
-  then, deploy only when Luca says so: `npm run deploy`, then
+- **"push"** = update the live site, only when Luca says it (agreed
+  2026-12-22). Commits to `main` on GitHub don't change the site.
+  `npm run deploy`, then
   `APP=https://tonight.darkroomcamera.app/ npm run e2e`. In Claude's cloud set
   `CLOUDFLARE_API_TOKEN=proxy-injected` and `CLOUDFLARE_ACCOUNT_ID` (list the
   accounts with the API). Never touch the `darkroom-site` Worker or Duel's.

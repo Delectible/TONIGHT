@@ -3,7 +3,7 @@ import {expect, test as base, type Page} from '@playwright/test';
 import fs from 'node:fs';
 // APP=https://… runs the same tests on the live site.
 const APP = process.env.APP ?? 'file://' + process.cwd() + '/dist/index.html';
-const DATA = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')).titles as {id: string; name: string; poster: string; posterAlt?: string; genres: string[]; type: string; minutes: number; subs: string[]; legacyId?: string}[];
+const DATA = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')).titles as {id: string; name: string; poster: string; posterAlt?: string; genres: string[]; type: string; minutes: number; cert: string; subs: string[]; legacyId?: string}[];
 const get = (id: string) => DATA.find(t => t.id === id)!;
 const ALL = ['Netflix', 'Hulu', 'Disney+', 'Prime Video', 'Apple TV', 'HBO Max', 'Peacock', 'Paramount+'];
 
@@ -103,6 +103,43 @@ test('search: titles, actors, directors, producers, with real covers', async ({p
     await expect(scope.getByRole('heading', {name: title, exact: true}).first()).toBeVisible(); await coversReal(page, person ? `[data-person="${person}"]` : 'main', 4);
     if (q === 'Knives Out' || q === 'Adam Scott') { await shot(page, 'search-' + q.split(' ')[0]); await noSideScroll(page); } }
   await page.getByRole('searchbox').fill('<img src=x onerror=alert(1)>'); await page.keyboard.press('Enter'); await expect(page.getByRole('status')).toContainText('Nothing for');
+});
+
+test('age limit: nothing above it is offered, search still finds everything', async ({page}) => {
+  await open(page); await page.getByRole('link', {name: 'Services', exact: true}).click(); await pick(page, 'Highest age rating', 'PG and TV-PG');
+  await page.getByRole('link', {name: 'Home', exact: true}).click(); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click();
+  for (let i = 0; i < 4; i++) { if (i) { const b = (await cards(page))[0]; await page.getByRole('button', {name: 'Three more'}).click(); await expect.poll(async () => (await cards(page))[0]).not.toBe(b); }
+    for (const t of (await cards(page)).map(get)) expect(['G', 'PG', 'TV-G', 'TV-PG', 'TV-Y', 'TV-Y7']).toContain(t.cert); }
+  await page.goto(APP + '#/search?q=Pulp%20Fiction'); await expect(page.getByRole('heading', {name: 'Pulp Fiction', exact: true})).toBeVisible();
+});
+
+test('the next evening starts with three others', async ({page}) => {
+  await page.clock.install({time: new Date('2026-12-22T20:00:00')}); await open(page);
+  const evening = async () => { await page.goto(APP + '#/'); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click(); await expect(page.locator('.card')).toHaveCount(3); return cards(page); };
+  const one = await evening(); expect(await evening()).toEqual(one);
+  await page.clock.setSystemTime(new Date('2026-12-23T20:00:00')); await page.reload(); const two = await evening(); expect(two.some(x => one.includes(x))).toBe(false);
+});
+
+test('look: own fonts, no browser outline after a tap, a mark on the keyboard, covers turned face up', async ({page}) => {
+  await open(page); expect(await page.evaluate(async () => { await document.fonts.ready; return ['Rakkas', 'Familjen'].map(f => [...document.fonts].some(x => x.family === f && x.status === 'loaded')); })).toEqual([true, true]);
+  await page.getByRole('button', {name: /Just Me/}).click(); const chip = page.getByRole('button', {name: 'Drama'}); await chip.click();
+  expect(await chip.evaluate(e => [getComputedStyle(e).outlineStyle, getComputedStyle(e).getPropertyValue('-webkit-tap-highlight-color')])).toEqual(['none', 'rgba(0, 0, 0, 0)']);
+  await page.keyboard.press('Tab'); expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid');
+  await page.getByRole('button', {name: 'Find my picks'}).click(); await coversReal(page);
+  await expect.poll(() => page.locator('.card .poster').evaluateAll(a => a.map(e => getComputedStyle(e).transform))).toEqual(['none', 'none', 'none']);
+  expect(await page.locator('.card .back').evaluateAll(x => x.map(e => getComputedStyle(e).opacity)), 'the card back stays while it turns').toEqual(['1', '1', '1']);
+  await expect(page.locator('.room img.on')).toHaveCount(1); const mark = page.locator('.card').first().locator('[data-mark=watched]'); await mark.click(); await expect(page.locator('.card').first().locator('.flag.watched')).toBeVisible();
+});
+
+test('the page never gets wider while it slides, so the tab bar stays put', async ({page}) => {
+  await open(page); const wide = await page.evaluate(async () => { const start = innerWidth; let most = 0;
+    for (const b of ['.mode', '.primary']) { document.querySelector<HTMLElement>(b)!.click(); const t = performance.now(); while (performance.now() - t < 900) { most = Math.max(most, innerWidth - start); await new Promise(requestAnimationFrame); } } return most; });
+  expect(wide).toBe(0);
+});
+
+test('less motion asked for: nothing animates, covers still show', async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'}); await open(page); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click();
+  await expect(page.locator('.card')).toHaveCount(3); expect(await page.evaluate(() => document.getAnimations().length)).toBe(0); await coversReal(page);
 });
 
 test('a tap is stored at once, even if the page closes in the same instant', async ({page}) => {

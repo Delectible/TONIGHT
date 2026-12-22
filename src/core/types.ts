@@ -15,6 +15,11 @@ export interface Title {
   links: Record<string, string>;
   actors: string[]; directors: string[]; producers: string[];
 }
+/** Highest age rating to offer. Unrated titles (undefined) are left out as soon as a limit is set. */
+export const AGES: [number, string][] = [[3, 'No limit'], [2, 'PG-13 and TV-14'], [1, 'PG and TV-PG'], [0, 'G, TV-G and TV-Y7']];
+const AGE: Record<string, number> = {G: 0, 'TV-G': 0, 'TV-Y': 0, 'TV-Y7': 0, PG: 1, 'TV-PG': 1, 'PG-13': 2, 'TV-14': 2, R: 3, 'TV-MA': 3, 'NC-17': 3};
+export const ageOk = (t: Pick<Title, 'cert'>, max: number) => max >= 3 || (AGE[t.cert] ?? 9) <= max;
+
 export interface Prefs { mood: string; genre: string; type: 'Either' | Kind; limit: number }
 export const defaultPrefs = (): Prefs => ({mood: 'Funny', genre: 'Any', type: 'Either', limit: 180});
 

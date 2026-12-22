@@ -20,18 +20,24 @@ const byScore = (f: (t: Title) => number) => (a: Title, b: Title) => f(b) - f(a)
 /** "Harry Potter and the…" and "Star Wars: …" shouldn't fill all three places. */
 const series = (t: Title) => t.name.toLowerCase().replace(/^the /, '').split(/[:–]/)[0].split(' ').slice(0, 2).join(' ');
 
-export function soloPool(titles: Title[], services: string[], lib: Library, p: Prefs): Title[] {
-  return allowed(titles, services, lib, p.limit).filter(t => genreOk(t, p) && typeOk(t, p)).sort(byScore(t => liking(t, p)));
+type Seen = ReadonlySet<string>;
+const NONE: Seen = new Set();
+/** Titles offered on an earlier evening go behind the rest, never away. */
+const freshFirst = (list: Title[], old: Seen) => old.size ? [...list.filter(t => !old.has(t.id)), ...list.filter(t => old.has(t.id))] : list;
+const again = (t: Title, old: Seen) => old.has(t.id) ? 'You were offered this one lately.' : '';
+
+export function soloPool(titles: Title[], services: string[], lib: Library, p: Prefs, old = NONE): Title[] {
+  return freshFirst(allowed(titles, services, lib, p.limit).filter(t => genreOk(t, p) && typeOk(t, p)).sort(byScore(t => liking(t, p))), old);
 }
 
-export function soloBatch(titles: Title[], services: string[], lib: Library, p: Prefs, shown: string[]): Batch {
-  const all = soloPool(titles, services, lib, p), pool = all.filter(t => !shown.includes(t.id));
+export function soloBatch(titles: Title[], services: string[], lib: Library, p: Prefs, shown: string[], old = NONE): Batch {
+  const all = soloPool(titles, services, lib, p, old), pool = all.filter(t => !shown.includes(t.id));
   const picks: Pick[] = [], first = !shown.length;
   const add = (t: Title | undefined, label: string, extra = '') => {
-    if (t) picks.push({title: t, label, shared: false, reason: [soloReason(t, p), extra].filter(Boolean).join(' ')});
+    if (t) picks.push({title: t, label, shared: false, reason: [soloReason(t, p), extra, again(t, old)].filter(Boolean).join(' ')});
   };
   const rest = () => {
-    const free = pool.filter(t => !picks.some(x => x.title.id === t.id));
+    const all = pool.filter(t => !picks.some(x => x.title.id === t.id)), unseen = all.filter(t => !old.has(t.id)), free = unseen.length ? unseen : all;
     const fresh = free.filter(t => !picks.some(x => series(x.title) === series(t)));
     return fresh.length ? fresh : free;
   };
@@ -58,14 +64,14 @@ export function coupleSide(t: Title, a: Prefs, b: Prefs): Side | null {
   const x = genreOk(t, a) && typeOk(t, a), y = genreOk(t, b) && typeOk(t, b);
   return x && y ? 'both' : x ? 'a' : y ? 'b' : null;
 }
-export function couplePool(titles: Title[], services: string[], lib: Library, a: Prefs, b: Prefs) {
+export function couplePool(titles: Title[], services: string[], lib: Library, a: Prefs, b: Prefs, old = NONE) {
   const fair = (t: Title) => Math.min(liking(t, a), liking(t, b)) + (liking(t, a) + liking(t, b)) * 0.1;
-  const all = allowed(titles, services, lib, Math.min(a.limit, b.limit)).sort(byScore(fair));
+  const all = freshFirst(allowed(titles, services, lib, Math.min(a.limit, b.limit)).sort(byScore(fair)), old);
   const of = (s: Side) => all.filter(t => coupleSide(t, a, b) === s);
   return {both: of('both'), a: of('a'), b: of('b')};
 }
-export function coupleBatch(titles: Title[], services: string[], lib: Library, a: Prefs, b: Prefs, shown: string[]): Batch {
-  const pool = couplePool(titles, services, lib, a, b), total = pool.both.length + pool.a.length + pool.b.length;
+export function coupleBatch(titles: Title[], services: string[], lib: Library, a: Prefs, b: Prefs, shown: string[], old = NONE): Batch {
+  const pool = couplePool(titles, services, lib, a, b, old), total = pool.both.length + pool.a.length + pool.b.length;
   const seen = titles.filter(t => shown.includes(t.id));
   // Turns so far, so the two sides stay level over several rounds of "Three more".
   const turns = {a: seen.filter(t => coupleSide(t, a, b) === 'a').length, b: seen.filter(t => coupleSide(t, a, b) === 'b').length};
@@ -86,8 +92,8 @@ export function coupleBatch(titles: Title[], services: string[], lib: Library, a
   }
   let shared = 0, compromise = 0;
   const picks = chosen.map(({t, side}): Pick => side === 'both'
-    ? {title: t, shared: true, label: shared++ || shown.length ? 'Another Shared Match' : 'Best Shared Match', reason: ['Fits what you both asked for.', moodReason(t, a, b)].filter(Boolean).join(' ')}
-    : {title: t, shared: false, label: compromise++ || shown.length ? 'Another Option' : 'Good Compromise', reason: [side === 'a' ? covers(a, b) : covers(b, a), moodReason(t, a, b)].filter(Boolean).join(' ')});
+    ? {title: t, shared: true, label: shared++ || shown.length ? 'Another Shared Match' : 'Best Shared Match', reason: ['Fits what you both asked for.', moodReason(t, a, b), again(t, old)].filter(Boolean).join(' ')}
+    : {title: t, shared: false, label: compromise++ || shown.length ? 'Another Option' : 'Good Compromise', reason: [side === 'a' ? covers(a, b) : covers(b, a), moodReason(t, a, b), again(t, old)].filter(Boolean).join(' ')});
   return {picks, left: total - pool.both.concat(pool.a, pool.b).filter(t => shown.includes(t.id)).length - picks.length, total};
 }
 const wish = (p: Prefs) => `${p.genre === 'Any' ? '' : p.genre + ' '}${p.type === 'TV' ? 'series' : p.type === 'Movie' ? 'movie' : 'title'}`;

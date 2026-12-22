@@ -19,5 +19,5 @@ it('carries over what the old prototype saved', () => {
   const v = migrate(TITLES, ['Netflix', 'Max', 'Apple TV+', 'Nonsense'], {interstellar: 'saved', office: 'watched', up: null, gone: 'saved'});
   expect(v.services).toEqual(['Netflix', 'HBO Max', 'Apple TV']);
   expect(Object.values(v.library).map(e => [e.name, e.status])).toEqual([['Interstellar', 'saved'], ['The Office', 'watched']]);
-  expect(migrate(TITLES, null, null)).toEqual({services: [], library: {}});
+  expect(migrate(TITLES, null, null)).toMatchObject({services: [], library: {}, age: 3});
 });
