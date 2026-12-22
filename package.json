@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "e2e": "playwright test",
+    "deploy": "npm run build && npx --yes wrangler@4 deploy",
     "catalog": "node scripts/build-catalog.mjs"
   },
   "dependencies": {

@@ -12,8 +12,14 @@ This page wins where they differ.
 - Planner: https://claude.ai/artifact/35eS5vBphTu78hEhwhRocC. Do a round at the start
   (`docs/method/planner/README.md`).
 - Tests on: Luca's computer and phone (which ones: not said yet).
-- **"push"** and **"publish"**: not agreed yet. There's no website; Luca gets
-  `dist/index.html` as a file. Ask before hosting it anywhere.
+- Live proof of concept: https://tonight.darkroomcamera.app, the Cloudflare
+  Worker `tonight` (`wrangler.jsonc`, `site/worker.js`). Anyone with the address
+  can open it; search engines are asked not to list it.
+- **"push"** and **"publish"**: not agreed yet (asked on the planner). Until
+  then, deploy only when Luca says so: `npm run deploy`, then
+  `APP=https://tonight.darkroomcamera.app/ npm run e2e`. In Claude's cloud set
+  `CLOUDFLARE_API_TOKEN=proxy-injected` and `CLOUDFLARE_ACCOUNT_ID` (list the
+  accounts with the API). Never touch the `darkroom-site` Worker or Duel's.
 - Checks: `npm run build`, `npm test`, `npm run e2e` (needs internet: it loads
   the real covers). In Claude's cloud, Chromium is already there.
 - `npm run catalog` refreshes titles and where they stream. In Claude's cloud

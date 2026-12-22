@@ -1,7 +1,8 @@
 // Runs the built single file (npm run build first) the way it's really opened, with live covers.
 import {expect, test as base, type Page} from '@playwright/test';
 import fs from 'node:fs';
-const APP = 'file://' + process.cwd() + '/dist/index.html';
+// APP=https://… runs the same tests on the live site.
+const APP = process.env.APP ?? 'file://' + process.cwd() + '/dist/index.html';
 const DATA = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')).titles as {id: string; name: string; poster: string; posterAlt?: string; genres: string[]; type: string; minutes: number; subs: string[]; legacyId?: string}[];
 const get = (id: string) => DATA.find(t => t.id === id)!;
 const ALL = ['Netflix', 'Hulu', 'Disney+', 'Prime Video', 'Apple TV', 'HBO Max', 'Peacock', 'Paramount+'];
@@ -127,7 +128,7 @@ test('main cover address down: a spare one shows [blocked]', async ({page}) => {
   const img = page.locator('[data-title="tmdb-tv-95396"] .poster img'); await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.naturalWidth), {timeout: 15000}).toBeGreaterThan(200); expect(await img.getAttribute('src')).toContain('w342');
 });
 test('no internet: says so, layout and buttons still work [blocked]', async ({page}) => {
-  await page.route(/^https?:/, r => r.abort()); await open(page); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click();
+  await page.route(u => /^http/.test(u.protocol) && !u.href.startsWith(APP), r => r.abort()); await open(page); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click();
   await expect(page.locator('.poster.missing')).toHaveCount(3, {timeout: 15000}); await noSideScroll(page); await shot(page, 'offline');
   await page.getByRole('button', {name: 'Three more'}).click(); await expect(page.locator('.card')).toHaveCount(3);
   await page.getByRole('link', {name: 'Services'}).click(); await page.getByText('Covers not showing?').click(); await page.getByRole('button', {name: 'Test the covers'}).click(); await expect(page.getByRole('status')).toContainText(/TMDB.*(blocked|offline)/);

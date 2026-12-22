@@ -1,0 +1,11 @@
+// The proof-of-concept site: https://tonight.darkroomcamera.app (Cloudflare Worker "tonight").
+// npm run deploy. The Darkroom site and Duel are separate and not touched by it.
+{
+  "name": "tonight",
+  "main": "site/worker.js",
+  "compatibility_date": "2026-12-01",
+  "rules": [{"type": "Text", "globs": ["**/*.html"], "fallthrough": false}],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{"pattern": "tonight.darkroomcamera.app", "custom_domain": true}]
+}

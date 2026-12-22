@@ -13,6 +13,8 @@
 6. [x] -> 0.8.0, 2026-12-22. Real US availability (dated snapshot), and links to
    the title's own page where known.
 7. [x] -> 0.8.0, 2026-12-22. Rebuilt as a tested project; moved to its own repo.
-8. [ ] Together on two phones, joined by a link.
-9. [ ] A server for live search and fresh availability.
-10. [ ] Seasons and episodes, in progress.
+8. [x] -> 0.8.0, 2026-12-22. Live at tonight.darkroomcamera.app as a proof of
+   concept.
+9. [ ] Together on two phones, joined by a link.
+10. [ ] A server for live search and fresh availability.
+11. [ ] Seasons and episodes, in progress.
