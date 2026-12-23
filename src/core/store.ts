@@ -4,7 +4,7 @@ import {SERVICES, asPrefs, type Known, type Library, type Loves, type Prefs, typ
 
 const KEY = 'tonight_v1', SESSION = 'tonight_session';
 /** `services` holds every one ever chosen; what counts are the ones in `country`. */
-export interface Saved { country: Code; services: string[]; library: Library; loves: Loves; age: number; offered: Offered; opened?: Opened }
+export interface Saved { country: Code; services: string[]; library: Library; loves: Loves; age: number; /** Offer some titles to rent as well. */ rent?: boolean; offered: Offered; opened?: Opened }
 /** The last title opened on a service, to ask about on another evening. */
 export type Opened = Known & {id: string; night: number};
 /** What was offered: tonight, and on the evenings before (title id to evening). */
@@ -24,7 +24,7 @@ export function load(titles: Title[]): Saved {
   const v = read(local, KEY);
   // Before 0.13 everything was about the US.
   if (v) return {country: isCode(v.country) ? v.country : strings(v.services).length ? 'US' : guess(), services: strings(v.services).filter(s => SERVICES.includes(s)), library: v.library && typeof v.library === 'object' ? v.library : {}, loves: v.loves && typeof v.loves === 'object' ? v.loves : {}, ...(typeof v.opened?.id === 'string' && Number.isInteger(v.opened.night) ? {opened: v.opened} : {}),
-    age: [0, 1, 2].includes(v.age) ? v.age : 3, offered: v.offered && Array.isArray(v.offered.tonight) && v.offered.before ? v.offered : none()};
+    ...(v.rent === true ? {rent: true} : {}), age: [0, 1, 2].includes(v.age) ? v.age : 3, offered: v.offered && Array.isArray(v.offered.tonight) && v.offered.before ? v.offered : none()};
   return migrate(titles, read(local, 'tonight_v03_services') ?? read(local, 'tonight_v02_services'), read(local, 'tonight_v03_history') ?? read(local, 'tonight_v02_history'));
 }
 export function migrate(titles: Title[], oldServices: unknown, oldHistory: unknown): Saved {

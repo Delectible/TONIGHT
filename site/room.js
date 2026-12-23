@@ -15,14 +15,14 @@ export class Room extends DurableObject {
       let room = await this.ctx.storage.get('room'), who;
       if (action === 'open') {
         if (room) throw new rules.Refused(409, 'Try again.');
-        room = rules.open(key, body.services, rules.brings(body, byId), body.country); who = 0;
+        room = rules.open(key, body.services, rules.brings(body, byId), body.country, body.rent); who = 0;
         await this.ctx.storage.setAlarm(Date.now() + DAY);
       } else {
         if (!room) throw new rules.Refused(404, 'This link has run out. They last a day.');
         const {titles} = region(room.country ?? 'US');
         if (action === 'join') { rules.join(room, key, rules.brings(body, byId)); who = 1; }
         else who = rules.seat(room, key);
-        if (action === 'answer') rules.answer(room, who, rules.prefsFrom(body.prefs), titles);
+        if (action === 'answer') rules.answer(room, who, rules.prefsFrom(body.prefs, byId), titles);
         if (action === 'vote') rules.vote(room, who, body.round, body.id, body.vote);
         if (action === 'more') rules.more(room, body.round, titles);
         if (action === 'split') rules.split(room, body.round, titles);

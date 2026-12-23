@@ -90,3 +90,10 @@ test('two phones: the room is about the country of who opened it, on both', asyn
   for (const p of [a, b]) { await expect(p.locator('.card')).toHaveCount(3); for (const c of await p.locator('.card').all()) { const id = (await c.getAttribute('data-title'))!; expect((await c.locator('[data-logo]').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.logo!))).sort()).toEqual([...region('AU').byId.get(id)!.subs].sort()); } }
   expect(errors).toEqual([]);
 });
+
+test('two phones: one favorite each, seen by both; the rest stays private', async ({browser}) => {
+  const errors: string[] = [], a = await phone(browser, errors), b = await phone(browser, errors, {}, []); await b.goto(await start(a)); await b.getByRole('button', {name: 'Join'}).click();
+  for (const [p, name] of [[a, 'Superbad'], [b, 'Heat']] as const) { await p.getByLabel('Find a title you love').fill(name); await p.locator('.start').getByRole('button', {name: new RegExp('^' + name)}).first().click(); await p.getByRole('button', {name: 'That’s my mood'}).click(); }
+  for (const p of [a, b]) { await expect(p.locator('.card')).toHaveCount(3); for (const w of await p.locator('.card .why').allTextContents()) { expect(w).toContain('Like Superbad: '); expect(w).toContain('Like Heat: '); } await expect(p.getByText('and the title you started from')).toBeVisible(); }
+  await a.waitForTimeout(1200); await shot(a, 'each'); expect(errors).toEqual([]);
+});

@@ -7,9 +7,9 @@ const STATUS: Status[] = ['saved', 'watched', 'skip', 'watching'];
 export function pack(s: Saved, ours: ReadonlyMap<string, Title>): string {
   const l = Object.entries(s.library).map(([id, e]) => [id.replace(/^tmdb-/, ''), STATUS.indexOf(e.status), Math.round(e.at / 1000), ...(ours.has(id) ? e.season ? [e.season, e.episode ?? 1] : [] : [e.season ?? 0, e.episode ?? 0, [e.name, e.type, e.year, e.poster]])]);
   const h = Object.entries(s.loves).map(([id, e]) => [id.replace(/^tmdb-/, ''), Math.round(e.at / 1000), ...(ours.has(id) ? [] : [[e.name, e.type, e.year, e.poster]])]);
-  return btoa(JSON.stringify([1, s.services.map(x => SERVICES.indexOf(x)), s.age, l, s.country, h])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(JSON.stringify([1, s.services.map(x => SERVICES.indexOf(x)), s.age, l, s.country, h, ...(s.rent ? [1] : [])])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-export interface Brought { country: Code; services: string[]; age: number; library: Library; loves: Loves; unknown: number }
+export interface Brought { country: Code; services: string[]; age: number; library: Library; loves: Loves; rent?: boolean; unknown: number }
 /** A title that isn't in our list brings its own name and cover. */
 function own(id: unknown, v: unknown): (Pick<Title, 'id' | 'name' | 'type' | 'year' | 'poster'>) | undefined {
   if (typeof id !== 'string' || !/^(movie|tv)-\d{1,9}$/.test(id) || !Array.isArray(v)) return undefined;
@@ -20,7 +20,7 @@ const whole = (n: unknown, max: number): n is number => Number.isInteger(n) && (
 /** Anyone can write such a link, so nothing in it is trusted: only titles, services and numbers that look right come through. */
 export function unpack(text: string, byId: Map<string, Title>): Brought | null {
   try {
-    const [v, services, age, list, country, hearts] = JSON.parse(atob(text.replace(/-/g, '+').replace(/_/g, '/')));
+    const [v, services, age, list, country, hearts, rent] = JSON.parse(atob(text.replace(/-/g, '+').replace(/_/g, '/')));
     if (v !== 1 || !Array.isArray(services) || !Array.isArray(list)) return null;
     const library: Library = {}; let unknown = 0;
     for (const row of list) {
@@ -34,7 +34,7 @@ export function unpack(text: string, byId: Map<string, Title>): Brought | null {
       const [id, at, extra] = Array.isArray(row) ? row : [], t = byId.get('tmdb-' + id) ?? own(id, extra);
       if (t) loves[t.id] = {...known(t), at: whole(at, Date.now() / 1000) ? at * 1000 : Date.now()}; else unknown++;
     }
-    return {country: isCode(country) ? country : 'US', services: SERVICES.filter((_, i) => services.includes(i)), age: [0, 1, 2].includes(age) ? age : 3, library, loves, unknown};
+    return {country: isCode(country) ? country : 'US', services: SERVICES.filter((_, i) => services.includes(i)), age: [0, 1, 2].includes(age) ? age : 3, library, loves, ...(rent === 1 ? {rent: true} : {}), unknown};
   } catch { return null; }
 }
 /** What's here stays; for the same title the later mark counts, and the lower age limit. The country comes along only to a place where nothing was chosen yet. */
@@ -43,5 +43,5 @@ export function merge(s: Saved, b: Brought): Saved {
   for (const [id, e] of Object.entries(b.library)) if (!library[id] || library[id].at < e.at) library[id] = e;
   const loves = {...b.loves, ...s.loves};
   for (const id of Object.keys(loves)) if (library[id]?.status === 'skip') { if (library[id].at > loves[id].at) delete loves[id]; else delete library[id]; }
-  return {...s, loves, country: s.services.length ? s.country : b.country, library, services: SERVICES.filter(x => s.services.includes(x) || b.services.includes(x)), age: Math.min(s.age, b.age)};
+  return {...s, loves, ...(!s.services.length && b.rent ? {rent: true} : {}), country: s.services.length ? s.country : b.country, library, services: SERVICES.filter(x => s.services.includes(x) || b.services.includes(x)), age: Math.min(s.age, b.age)};
 }

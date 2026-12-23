@@ -34,10 +34,10 @@ const AGE: Record<string, number> = {G: 0, 'TV-G': 0, 'TV-Y': 0, 'TV-Y7': 0, PG:
 export const ageOk = (t: Pick<Title, 'cert'>, max: number) => max >= 3 || (AGE[t.cert] ?? 9) <= max;
 
 /** What someone asked for. Every part is a rule: mood 'Any' and no genres mean they don't mind; two genres mean both at once. */
-export interface Prefs { mood: string; genres: string[]; type: 'Either' | Kind; limit: number }
+export interface Prefs { mood: string; genres: string[]; type: 'Either' | Kind; limit: number; /** Together: a title they love to start from. Both people see this one. */ like?: string }
 export const defaultPrefs = (): Prefs => ({mood: 'Any', genres: [], type: 'Either', limit: 180});
 /** Answers from before 0.12 had one `genre`, or 'Any'. Rooms and open pages may still hold them. */
-export const asPrefs = (v: Prefs & {genre?: unknown}): Prefs => ({mood: v.mood, genres: Array.isArray(v.genres) ? v.genres : typeof v.genre === 'string' && v.genre !== 'Any' ? [v.genre] : [], type: v.type, limit: v.limit});
+export const asPrefs = (v: Prefs & {genre?: unknown}): Prefs => ({mood: v.mood, genres: Array.isArray(v.genres) ? v.genres : typeof v.genre === 'string' && v.genre !== 'Any' ? [v.genre] : [], type: v.type, limit: v.limit, ...(typeof v.like === 'string' ? {like: v.like} : {})});
 
 export type Status = 'saved' | 'watching' | 'watched' | 'skip';
 /** What's remembered about a title: enough to show it even if it later leaves the catalog. */

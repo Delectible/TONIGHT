@@ -6,7 +6,7 @@ import type {Brings, View, Vote} from './core/room';
 import {defaultPrefs, type Title} from './core/types';
 import {Icon} from './icons';
 import {Poster} from './Poster';
-import {Asked, Country, Heart, Marks, Meta, Questions, Where, go, type Light, type MarkProps} from './bits';
+import {Asked, Country, Heart, Marks, Meta, Rental, Questions, Where, go, type Light, type MarkProps} from './bits';
 
 /** Two phones need the server; the downloaded file has none. */
 export const HOSTED = location.protocol.startsWith('http');
@@ -107,7 +107,7 @@ export function Duo({light, spot, library, mark, offered}: {light: Light; spot: 
 
   if (editing || !v.mine) return <div class="blush">{v.host && !v.joined && <Invite code={me.code} />}
     {v.joined && !v.mine && <p class="joined" role="status"><Icon name="watched" />{v.theirsIn ? 'They’ve answered. Your turn.' : v.host ? 'They’ve joined and are answering too.' : 'You’re in. They’re answering too.'}</p>}
-    <Questions key="duo" couple title={v.host && !v.joined ? 'Now your own answers.' : 'What are you in the mood for?'} sub="Only you see these." prefs={prefs} set={setPrefs} busy={busy} button={busy ? 'Sending…' : 'That’s my mood'} next={() => act('answer', {prefs}).then(() => setEditing(false))} />{note}{out}</div>;
+    <Country.Provider value={v.country}><Questions key="duo" couple title={v.host && !v.joined ? 'Now your own answers.' : 'What are you in the mood for?'} sub="Only you see these, except a title you start from." hearts prefs={prefs} set={setPrefs} busy={busy} button={busy ? 'Sending…' : 'That’s my mood'} next={() => act('answer', {prefs}).then(() => setEditing(false))} /></Country.Provider>{note}{out}</div>;
 
   if (!v.round) return <div class="blush"><h2 tabIndex={-1}>{v.joined ? 'They’re still answering.' : 'Your answers are in.'}</h2><p class="sub">Your three titles appear here by themselves once you’re both done.</p>
     <div class="waiting" aria-hidden="true"><i /><i /><i /></div>{!v.joined && <Invite code={me.code} />}{note}<div class="row"><button class="quiet flat" onClick={() => setEditing(true)}>Change my answers</button>{out}</div></div>;
@@ -118,7 +118,7 @@ export function Duo({light, spot, library, mark, offered}: {light: Light; spot: 
 
   if (won) { const kind = (v.result as {kind: string}).kind; return <div class="blush won"><div class="prize" key={won.id}><Poster title={won} eager /></div>
     <div class="tell"><h2 tabIndex={-1}>{kind === 'yes' ? 'You both said yes.' : kind === 'close' ? 'One yes, one maybe.' : 'Two maybes.'}</h2><p class="sub">{kind === 'yes' ? 'That’s tonight sorted.' : kind === 'close' ? 'No shared yes, so this is the closest you got.' : 'Nobody said no to this one.'}</p>
-      <div class="name"><h3>{won.name}</h3><Heart t={won} /></div><Meta t={won} /><p class="about">{won.about}</p><Country.Provider value={v.country}><Where title={won} services={v.services} shared /></Country.Provider><Marks title={won} library={library} mark={mark} />{note}<h4>Not feeling it after all?</h4>{onward(false)}</div></div>; }
+      <div class="name"><h3>{won.name}</h3><Heart t={won} /></div><Meta t={won} /><Rental t={won} services={v.services} /><p class="about">{won.about}</p><Country.Provider value={v.country}><Where title={won} services={v.services} shared /></Country.Provider><Marks title={won} library={library} mark={mark} />{note}<h4>Not feeling it after all?</h4>{onward(false)}</div></div>; }
 
   if (!picks.length || v.result) return <div class="blush"><h2 tabIndex={-1}>{picks.length ? 'No match in these three.' : 'Nothing fits you both.'}</h2>
     <p class="sub">{turns ? `${picks.length ? 'That’s everything that fits you both. ' : ''}${v.split} ${picks.length ? 'more ' : ''}${v.split === 1 ? 'title fits' : 'titles fit'} one of you: take turns, or change your answers.` : !picks.length || !v.left ? 'That’s everything that fits your answers. One of you could change theirs.' : 'Each of them got a no from someone. Try the next three.'}</p>{note}{onward(true)}</div>;
@@ -132,12 +132,12 @@ export function Duo({light, spot, library, mark, offered}: {light: Light; spot: 
   const done = picks.every(p => votes[p.id]);
   const slid = () => { const el = row.current; if (!el) return; const w = el.scrollWidth - el.clientWidth; if (w > 0) { const i = Math.round(el.scrollLeft / w * (picks.length - 1)); if (i !== spot) light(posters, i); } };
   return <div class="results blush voting"><h2 tabIndex={-1}>{done ? 'Your votes are in.' : 'Yes, maybe or no?'}</h2>
-    <p class="sub" role="status">{done ? 'Waiting for theirs. You can still change yours.' : v.theyVoted ? 'They’re done. Your turn.' : 'You both see these. Only you see your votes and answers.'}</p><Asked brief prefs={v.mine} tap={() => setEditing(true)} />{note}
+    <p class="sub" role="status">{done ? 'Waiting for theirs. You can still change yours.' : v.theyVoted ? 'They’re done. Your turn.' : v.mine.like ? 'You both see these, and the title you started from. Your votes and other answers stay private.' : 'You both see these. Only you see your votes and answers.'}</p><Asked brief prefs={v.mine} tap={() => setEditing(true)} />{note}
     <div class="cards" ref={row} onScroll={slid}>{picks.map((p, i) => { const t = p.title, x = votes[t.id]; return <article key={t.id} class={'card' + (p.side === 'both' ? ' shared' : '')} data-title={t.id} data-vote={x} style={{'--i': i}} onMouseEnter={() => { if (matchMedia('(min-width:860px)').matches) light(posters, i); }}>
       <div class="deal"><Poster title={t} eager />{x && <span key={x} class="flag watched" aria-hidden="true"><Icon name={x} />{NAME[x]}</span>}</div>
       <div class="votes" role="group" aria-label={`Your vote on ${t.name}`}>{(['no', 'maybe', 'yes'] as const).map(y => <button key={y} data-vote={y} aria-pressed={x === y} onClick={() => cast(t, i, y)}><Icon name={y} />{NAME[y]}</button>)}</div>
       <div class="head"><p class="label">{p.label}</p><h3>{t.name}</h3><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div>
-      <p class="why">{p.side === 'both' ? 'Fits everything you both asked for.' : p.side === 'me' ? 'Your turn: this one fits what you asked for.' : 'Their turn: this one fits what they asked for.'}</p><p class="about">{t.about}</p><Country.Provider value={v.country}><Where title={t} services={v.services} shared /></Country.Provider></article>; })}</div>
+      <p class="why">{p.side === 'both' ? 'Fits everything you both asked for.' : p.side === 'me' ? 'Your turn: this one fits what you asked for.' : 'Their turn: this one fits what they asked for.'}{p.why && ' ' + p.why}</p><Rental t={t} services={v.services} /><p class="about">{t.about}</p><Country.Provider value={v.country}><Where title={t} services={v.services} shared /></Country.Provider></article>; })}</div>
     <div class="row last"><button class="quiet flat" onClick={() => setEditing(true)}>Change my answers</button>{out}</div></div>;
 }
 const NAME = {yes: 'Yes', maybe: 'Maybe', no: 'No'};

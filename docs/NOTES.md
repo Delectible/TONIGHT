@@ -138,6 +138,19 @@ Together. A heart and Not for me exclude each other; the last tap counts.
   Another evening, up to a week later, Home asks once. A series then counts as
   started at episode 1. Nothing is marked before an answer.
 
+## More like this, one favorite each, rentals
+- **More like this** (`#/like/<id>`, `moreLike`): a title's eight most telling
+  story words, its makers and three leads; up to three can be tapped. A card says
+  which it has and which not. Nothing close left: same kind of title, and it says so.
+- **One favorite each** (`Prefs.like`, `nearTo`, `between`): optional in Together, a
+  rule like the other answers. Being close to both counts double. Here a shared
+  genre does count, or most pairs would have nothing between them. In a room the
+  starting title is the one answer the other phone sees, through the reasons
+  (`why`), and the page says so before and after. The server takes known ids only.
+- **Rentals** (`rent`, `withRent`): off by default. One of the three, more once the
+  included ones run out. Only titles not included with your services; the card
+  says so. TMDB has no prices. In a room, whoever opened it decides.
+
 ## Taking a library along
 `carry.ts`: `#/bring/<library>`; what's after # never reaches a server. Links
 are untrusted: known titles, services and whole numbers only, and nothing is
