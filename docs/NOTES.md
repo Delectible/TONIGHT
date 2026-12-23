@@ -13,8 +13,10 @@ are kept in `data/cache` for a day.
   the US `byId`, or a card shows American services.
 - Services are only ever added at the end: library links hold their numbers.
 - **Size.** The Worker may be 3 MB zipped and is 2.3; the page is 2 MB of that. So
-  the server gets a short list (`scripts/server-list.mjs`), and a phone that has the
-  page isn't sent it again (ETag). Much more needs a separate file or a server.
+  the server gets a short list (`scripts/server-list.mjs`), but every visit
+  after five minutes downloads the page again (1.9 MB): Cloudflare takes the ETag
+  off our web pages, strong or weak (seen 2026-12-23). Next step: the list as a file
+  of its own with a dated name, which phones can keep.
 - **It's a snapshot.** `checked` is shown in the footer. Refresh it before
   anyone relies on it. TMDB allows keeping its data for six months at most.
 - A service counts only through its own subscription. Add-on channels ("HBO Max

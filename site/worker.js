@@ -15,7 +15,8 @@ const install = '<link rel="manifest" href="/manifest.webmanifest"><link rel="ap
 const hosted = page.replace('<title>', () => install + '<title>');
 // The page is large and changes only with a release: a phone that already has this one gets a short "still the same".
 let sum = 2166136261; for (let i = 0; i < hosted.length; i++) sum = Math.imul(sum ^ hosted.charCodeAt(i), 16777619);
-const tag = `"${hosted.length.toString(36)}-${(sum >>> 0).toString(36)}"`;
+// Weak (W/): Cloudflare takes a strong one off when it compresses.
+const tag = `W/"${hosted.length.toString(36)}-${(sum >>> 0).toString(36)}"`;
 const headers = {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=300', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin'};
 export default {
   fetch(request, env) {
