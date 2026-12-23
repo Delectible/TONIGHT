@@ -42,12 +42,12 @@
 22. [x] -> 0.12.0, 2026-12-23. Your answers above the picks; tap one to change
    it there.
 23. [x] -> 0.12.0, 2026-12-23. Trailers, played over the page.
-24. [~] 0.15.0, waits for a push. Favorites: a heart on every title, a quick
+24. [x] -> 0.15.0, 2026-12-23. Favorites: a heart on every title, a quick
    start, picks like them that say why, and "How was it?" the next evening.
-25. [~] 0.15.0, waits for a push. More like this: a button on every title in the
+25. [x] -> 0.15.0, 2026-12-23. More like this: a button on every title in the
    list, tap what you liked about it, three that share it.
 26. [ ] A look that isn't cheesy, with a new name and a popcorn logo.
-27. [~] 0.15.0, waits for a push. One favorite each: Together can start from a
+27. [x] -> 0.15.0, 2026-12-23. One favorite each: Together can start from a
    title each of you loves.
 28. [ ] Same two again, without a new link.
 29. [x] -> 0.13.0, 2026-12-23. Six countries: services, links and picks follow
@@ -61,5 +61,5 @@
    week.
 34. [x] -> 0.14.0, 2026-12-23. The title list is a file phones keep, so later
    visits download far less.
-35. [~] 0.15.0, waits for a push. Rentals, off by default: one of three picks may
+35. [x] -> 0.15.0, 2026-12-23. Rentals, off by default: one of three picks may
    be a title to rent, and says so.
