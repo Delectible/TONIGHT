@@ -43,7 +43,12 @@ test('a library travels by link; what’s there stays; a broken link says so', a
 });
 test('the old address offers to take the library to the new one', async ({page}) => {
   for (const h of ['tonight.darkroomcamera.app', 'tonight.dingodigital.app']) await page.route(`https://${h}/`, r => r.fulfill({contentType: 'text/html', body: HTML}));
-  await seed(page, {[good.id]: E(good, {status: 'watching', season: 3, episode: 2})}, 'https://tonight.darkroomcamera.app/'); await fits(page); await shot(page, 'moved');
+  // A phone that already has a library at the new address: one title only there, and a newer mark for one that's in both.
+  const film = T.find(t => t.type === 'Movie')!, now = Date.now();
+  await seed(page, {[sev.id]: E(sev, {status: 'watching', season: 2, episode: 7, at: now}), [film.id]: E(film, {status: 'saved', at: now})}, 'https://tonight.dingodigital.app/');
+  await seed(page, {[good.id]: E(good, {status: 'watching', season: 3, episode: 2}), [sev.id]: E(sev, {status: 'watching', season: 1, episode: 1, at: now - 864e5})}, 'https://tonight.darkroomcamera.app/'); await fits(page); await shot(page, 'moved');
   await page.getByRole('link', {name: 'Take your library there'}).click(); await page.waitForURL(/^https:\/\/tonight\.dingodigital\.app\/#\/bring\//); await page.getByRole('button', {name: 'Bring it here'}).click();
-  await expect(page.locator(`[data-shelf=watching] [data-title="${good.id}"]`)).toContainText('Season 3, episode 2'); await page.goto('https://tonight.dingodigital.app/'); await expect(page.locator('.moved')).toHaveCount(0);
+  await expect(page.locator(`[data-shelf=watching] [data-title="${good.id}"]`)).toContainText('Season 3, episode 2');
+  await expect(page.locator(`[data-shelf=watching] [data-title="${sev.id}"]`)).toContainText('Season 2, episode 7'); await expect(page.locator(`[data-shelf=saved] [data-title="${film.id}"]`)).toBeVisible();
+  await page.goto('https://tonight.dingodigital.app/'); await expect(page.locator('.moved')).toHaveCount(0);
 });
