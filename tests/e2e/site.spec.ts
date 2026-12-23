@@ -44,5 +44,9 @@ test('no list: says so and offers to try again; no TMDB: our own titles still sh
 });
 test('the server keeps the key to itself and refuses nonsense', async ({request}) => {
   const get = (p: string) => request.get(SITE + p); expect((await get('api/look?q=a')).status()).toBe(400); expect((await get('api/look?q=' + 'a'.repeat(81))).status()).toBe(400); expect((await get('api/look')).status()).toBe(400); expect((await request.post(SITE + 'api/look?q=abc')).status()).toBe(405);
-  const old = await get('list/old.json'); expect(old.status()).toBe(200); expect(old.headers()['cache-control']).toContain('no-store'); for (const p of ['api/news', 'api/look?q=lost+room']) expect(await (await get(p)).text()).not.toMatch(/Bearer|TMDB_TOKEN|api_key/i);
+  const old = await get('list/old.json'); expect(old.status()).toBe(200); expect(old.headers()['cache-control']).toContain('no-store'); expect(Object.keys(await (await get('api/state')).json())).toEqual(['last', 'running']); for (const p of ['api/news', 'api/state', 'api/look?q=lost+room']) expect(await (await get(p)).text()).not.toMatch(/Bearer|TMDB_TOKEN|api_key/i);
+});
+test('another screen asked for the instant the page appears is the one you get', async ({page}) => {
+  await page.addInitScript(() => { new MutationObserver((_, o) => { if (document.querySelector('nav')) { o.disconnect(); location.hash = '#/services'; } }).observe(document, {childList: true, subtree: true}); });
+  await page.goto(SITE); await expect(page.getByLabel('Watching in')).toBeVisible({timeout: 10_000});
 });

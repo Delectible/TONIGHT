@@ -35,7 +35,7 @@ export function App() {
   const from = useRef(at.path), side = useRef('');
   if (from.current !== at.path) { side.current = depth(at.path) > depth(from.current) ? 'fwd' : 'bwd'; from.current = at.path; }
   const [lit, setLit] = useState<string[]>([]), [spot, setSpot] = useState(0);
-  useEffect(() => { const f = () => setAt(route()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const f = () => setAt(route()); addEventListener('hashchange', f); f(); /* it may have changed since the first drawing */ return () => removeEventListener('hashchange', f); }, []);
   // In the same step as the new page, so it can't pull the cursor out of a box someone already started typing in.
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } scrollTo(0, 0); document.querySelector<HTMLElement>('main h1, main h2')?.focus({preventScroll: true}); }, [at.path]);
 

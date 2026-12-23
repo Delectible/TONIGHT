@@ -37,7 +37,8 @@ export class List extends DurableObject {
 
   /** What changed since the release: where titles are now, and new ones. Null when nothing was refreshed for this list yet. */
   async news() { const p = await this.ctx.storage.get('news'); return p?.base === BASE ? p : null; }
-  async last() { return await this.ctx.storage.get('last') ?? null; }
+  /** How the last refresh went, and how far a running one is. */
+  async state() { const run = await this.ctx.storage.get('run'); return {last: await this.ctx.storage.get('last') ?? null, running: run ? {began: new Date(run.began).toISOString(), at: run.at, added: run.added, failed: run.failed} : null}; }
 
   async start() {
     const run = await this.ctx.storage.get('run'); if (run?.base === BASE && Date.now() - run.began < DAY / 4) return;
@@ -77,12 +78,13 @@ export class List extends DurableObject {
 
 const reply = (status, body, keep) => new Response(typeof body === 'string' ? body : JSON.stringify(body), {status, headers: {'Content-Type': 'application/json', 'Cache-Control': keep ? 'public, max-age=' + keep : 'no-store', 'X-Content-Type-Options': 'nosniff'}});
 export const theList = env => env.LIST.get(env.LIST.idFromName('list'));
-/** GET /list/<name>.json the list; /api/news what changed since; /api/look?q= beyond the list. */
+/** GET /list/<name>.json the list; /api/news what changed since; /api/state how the refresh went; /api/look?q= beyond the list. */
 export async function lists(request, env, ctx) {
   const {pathname, searchParams, origin} = new URL(request.url); if (request.method !== 'GET') return reply(405, {error: 'Not allowed.'});
   // A page from just before a release may ask for the list before: it gets this one, but doesn't keep it.
   if (pathname.startsWith('/list/')) return new Response(text, {headers: {'Content-Type': 'application/json', 'Cache-Control': pathname === `/list/${BASE}.json` ? 'public, max-age=31536000, immutable' : 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex'}});
   if (pathname === '/api/news') { const n = await theList(env).news(); return reply(200, n ?? {base: ''}, 600); }
+  if (pathname === '/api/state') return reply(200, await theList(env).state());
   const q = (searchParams.get('q') ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(); if (q.length < 2 || q.length > 80) return reply(400, {error: 'Type 2 to 80 letters.'});
   const key = new Request(origin + '/api/look?q=' + encodeURIComponent(q)), kept = await caches.default.match(key); if (kept) return kept;
   if (!(await env.LOOKS.limit({key: request.headers.get('CF-Connecting-IP') ?? 'local'})).success) return reply(429, {error: 'That’s a lot of searches. Wait a minute.'});

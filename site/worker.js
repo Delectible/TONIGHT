@@ -22,7 +22,7 @@ export default {
   fetch(request, env, ctx) {
     const {pathname} = new URL(request.url);
     if (pathname.startsWith('/api/rooms')) return api(request, env);
-    if (pathname.startsWith('/list/') || pathname === '/api/news' || pathname === '/api/look') return lists(request, env, ctx);
+    if (pathname.startsWith('/list/') || pathname === '/api/news' || pathname === '/api/state' || pathname === '/api/look') return lists(request, env, ctx);
     const [body, type] = pathname === '/' ? [hosted, headers['Content-Type']] : files[pathname] ?? [];
     if (!body) return new Response('Not found', {status: 404});
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Not allowed', {status: 405});

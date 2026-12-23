@@ -20,7 +20,7 @@ async function logosWhole(page: Page) {
 }
 async function open(page: Page, services = ALL) {
   // Set once, then reload: a script that runs on every load can overwrite what the app saved.
-  await page.goto(APP); await page.evaluate(s => { localStorage.tonight_v1 = JSON.stringify({services: s, library: {}}); }, services); await page.reload();
+  await page.goto(APP); await page.evaluate(s => { localStorage.tonight_v1 = JSON.stringify({services: s, library: {}}); }, services); await page.reload(); await expect(page.getByRole('navigation', {name: 'Main'})).toBeVisible({timeout: 15_000});
 }
 const pick = (page: Page, group: string, option: string) => page.getByRole('group', {name: group}).getByRole('button', {name: option, exact: true}).click();
 const cards = (page: Page) => page.locator('.card').evaluateAll(e => e.map(x => (x as HTMLElement).dataset.title!));

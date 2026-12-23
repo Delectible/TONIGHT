@@ -43,7 +43,9 @@ set it in the dashboard; never a plain variable of that name, it would replace i
   three minutes. It keeps only what changed since the release plus up to 400 new
   titles, and refuses a result that loses too many. The page gets that from
   `/api/news`. It belongs to one list: after a release it starts over at the next
-  Wednesday. The result of the last run is kept as `last` in the object.
+  Wednesday. `/api/state` says how the last run
+  went. To run it now on the site: add a cron a few minutes ahead (the API's
+  `/schedules`; it can take 15 minutes to count); a deploy puts the real one back.
 - **`/api/look?q=`:** titles from our list by id, up to eight others whole, kept
   six hours; 40 searches a minute per address. Our own results never wait for it.
 - `src/core/tmdb.js` turns TMDB's answer into a title, for this and the script.

@@ -52,9 +52,9 @@
 30. [x] -> 0.13.0, 2026-12-23. Search finds studios, film series, sets like
    "Star Wars Original Trilogy", nicknames and misspellings; 4,721 titles.
 31. [x] -> 0.13.0, 2026-12-23. 31 more services, 17 of them free to watch.
-32. [~] 0.14.0, waits for a push. Search goes on to everything TMDB knows, with
+32. [x] -> 0.14.0, 2026-12-23. Search goes on to everything TMDB knows, with
    cover, trailer and where to watch in your country.
-33. [~] 0.14.0, waits for a push. Titles and services refresh by themselves every
+33. [x] -> 0.14.0, 2026-12-23. Titles and services refresh by themselves every
    week.
-34. [~] 0.14.0, waits for a push. The title list is a file phones keep, so later
+34. [x] -> 0.14.0, 2026-12-23. The title list is a file phones keep, so later
    visits download far less.
