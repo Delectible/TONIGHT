@@ -1,0 +1,32 @@
+// A library as a link, to take it to another address or device. The part after # never reaches a server.
+import {entry, type Saved} from './store';
+import {SERVICES, type Library, type Status, type Title} from './types';
+
+const STATUS: Status[] = ['saved', 'watched', 'skip', 'watching'];
+export function pack(s: Saved): string {
+  const l = Object.entries(s.library).map(([id, e]) => [id.replace(/^tmdb-/, ''), STATUS.indexOf(e.status), Math.round(e.at / 1000), ...(e.season ? [e.season, e.episode ?? 1] : [])]);
+  return btoa(JSON.stringify([1, s.services.map(x => (SERVICES as readonly string[]).indexOf(x)), s.age, l])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export interface Brought { services: string[]; age: number; library: Library; unknown: number }
+const whole = (n: unknown, max: number): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= max;
+/** Anyone can write such a link, so nothing in it is trusted: only known titles, services and numbers come through. */
+export function unpack(text: string, byId: Map<string, Title>): Brought | null {
+  try {
+    const [v, services, age, list] = JSON.parse(atob(text.replace(/-/g, '+').replace(/_/g, '/')));
+    if (v !== 1 || !Array.isArray(services) || !Array.isArray(list)) return null;
+    const library: Library = {}; let unknown = 0;
+    for (const row of list) {
+      if (!Array.isArray(row)) return null;
+      const [id, st, at, season, episode] = row, t = byId.get('tmdb-' + id), status = STATUS[st];
+      if (!t || !status) { unknown++; continue; }
+      library[t.id] = {...entry(t, status), at: whole(at, Date.now() / 1000) ? at * 1000 : Date.now(), ...(t.type === 'TV' && whole(season, 9999) && whole(episode, 9999) ? {season, episode} : {})};
+    }
+    return {services: SERVICES.filter((_, i) => services.includes(i)), age: [0, 1, 2].includes(age) ? age : 3, library, unknown};
+  } catch { return null; }
+}
+/** What's here stays; for the same title the later mark counts, and the lower age limit. */
+export function merge(s: Saved, b: Brought): Saved {
+  const library = {...s.library};
+  for (const [id, e] of Object.entries(b.library)) if (!library[id] || library[id].at < e.at) library[id] = e;
+  return {...s, library, services: SERVICES.filter(x => s.services.includes(x) || b.services.includes(x)), age: Math.min(s.age, b.age)};
+}

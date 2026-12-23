@@ -67,15 +67,21 @@ for(const [k,d] of got){const s=want.get(k);if(!d){problems.push('gone from TMDB
   const minutes=tv?(m?.averageRuntime||m?.runtime||d.episode_run_time?.[0]||d.last_episode_to_air?.runtime||0):d.runtime;
   if(!d.poster_path||!minutes||!genres.length||!d.overview||!year){problems.push('left out, incomplete: '+name);continue}
   if(!s&&!subs.length)continue;
+  // Seasons and how many episodes of each are out (no specials, nothing still to come).
+  const last=tv&&d.last_episode_to_air,seasons=last?d.seasons.filter(x=>x.season_number>0&&x.season_number<=last.season_number&&x.episode_count).sort((a,b)=>a.season_number-b.season_number).map(x=>[x.season_number,x.season_number===last.season_number?Math.min(x.episode_count,last.episode_number):x.episode_count]):[];
   const crew=tv?(d.aggregate_credits?.crew||[]).map(c=>({name:c.name,jobs:c.jobs.map(j=>j.job),n:c.total_episode_count})).sort((a,b)=>b.n-a.n):d.credits.crew.map(c=>({name:c.name,jobs:[c.job]}));
   const by=re=>uniq(crew.filter(c=>c.jobs.some(j=>re.test(j))).map(c=>c.name));
   const cert=tv?d.content_ratings?.results?.find(r=>r.iso_3166_1==='US')?.rating:d.release_dates?.results?.find(r=>r.iso_3166_1==='US')?.release_dates.map(r=>r.certification).find(Boolean);
   const L={...(links[k]||{})};try{const h=HOST[new URL(m.officialSite).host];if(h&&new URL(m.officialSite).pathname.length>3)L[h]??=m.officialSite}catch{}
   out.push({id:`tmdb-${tv?'tv':'movie'}-${d.id}`,...(s?{legacyId:s.legacyId}:{}),name,type:tv?'TV':'Movie',year,genres,moods:s?uniq([...s.moods,...moodsFor(genres)]).slice(0,4):moodsFor(genres),minutes,
-    about:d.overview.length>230?d.overview.slice(0,230).replace(/\s+\S*$/,'')+'…':d.overview,cert:cert||'',score:+d.vote_average.toFixed(1),votes:d.vote_count,poster:d.poster_path,...(m?.image?{posterAlt:m.image.medium}:{}),
+    about:d.overview.length>230?d.overview.slice(0,230).replace(/\s+\S*$/,'')+'…':d.overview,...(seasons.length?{seasons,...(/^(Ended|Canceled)$/.test(d.status)?{ended:true}:{})}:{}),cert:cert||'',score:+d.vote_average.toFixed(1),votes:d.vote_count,poster:d.poster_path,...(m?.image?{posterAlt:m.image.medium}:{}),
     subs,free:uniq([...shop('free'),...shop('ads')]).slice(0,4),rent:shop('rent').slice(0,5),buy:shop('buy').slice(0,5),links:Object.fromEntries(subs.filter(x=>L[x]).map(x=>[x,L[x]])),
     actors:uniq((tv?d.aggregate_credits?.cast||[]:d.credits.cast).map(c=>c.name)).slice(0,12),directors:by(/^(Co-)?Director$/).slice(0,8),producers:uniq([...(d.created_by||[]).map(c=>c.name),...by(/^(Executive |Co-)?Producer$/)]).slice(0,8)})}
 fs.mkdirSync('src/data',{recursive:true});
+// A bad day at the source must not empty the app: refuse a list that suddenly shrank. FORCE=1 writes it anyway.
+const before=fs.existsSync('src/data/catalog.json')?JSON.parse(fs.readFileSync('src/data/catalog.json')).titles:[];
+const shrank=[['titles',x=>1],...Object.keys(SERVICES).map(s=>[s,x=>x.subs.includes(s)])].map(([n,f])=>[n,before.filter(f).length,out.filter(f).length]).filter(([,a,b])=>b<a*(a>400?.9:.75));
+if(shrank.length&&!process.env.FORCE){console.error('Not written, too many lost: '+shrank.map(([n,a,b])=>`${n} ${a} -> ${b}`).join(', '));process.exit(1)}
 fs.writeFileSync('src/data/catalog.json','{"checked":"'+new Date().toISOString().slice(0,10)+'","region":"US","titles":[\n'+out.map(x=>JSON.stringify(x)).join(',\n')+'\n]}\n');
 const n=f=>out.filter(f).length;
 console.log(out.length,'titles',n(x=>x.type==='Movie'),'movies',n(x=>x.type==='TV'),'TV;',Math.round(fs.statSync('src/data/catalog.json').size/1024)+'KB; with a title link',n(x=>Object.keys(x.links).length));

@@ -26,7 +26,7 @@ const pick = (page: Page, group: string, option: string) => page.getByRole('grou
 const cards = (page: Page) => page.locator('.card').evaluateAll(e => e.map(x => (x as HTMLElement).dataset.title!));
 /** Real pixels, and the picture belongs to that title's id. */
 async function coversReal(page: Page, scope = 'main', max = 99) {
-  const items = page.locator(`${scope} [data-title]`); const n = Math.min(await items.count(), max); expect(n).toBeGreaterThan(0);
+  const items = page.locator(`${scope} [data-title]`); await items.first().waitFor(); const n = Math.min(await items.count(), max); expect(n).toBeGreaterThan(0);
   for (let i = 0; i < n; i++) { const it = items.nth(i), img = it.locator('.poster img'), t = get((await it.getAttribute('data-title'))!);
     await it.scrollIntoViewIfNeeded(); await expect(img, t.name).toBeVisible();
     await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth), {message: t.name, timeout: 15000}).toBeGreaterThan(200);

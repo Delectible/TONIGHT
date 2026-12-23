@@ -8,6 +8,8 @@ export type Kind = 'Movie' | 'TV';
 export interface Title {
   id: string; legacyId?: string; name: string; type: Kind; year: number;
   genres: string[]; moods: string[]; minutes: number; about: string; cert: string;
+  /** Series only: [season, episodes out], and whether it's over for good. */
+  seasons?: [number, number][]; ended?: boolean;
   score: number; votes: number; poster: string; posterAlt?: string;
   /** Included with a subscription in the US, on the catalog's `checked` date. */
   subs: string[]; free: string[]; rent: string[]; buy: string[];
@@ -23,7 +25,7 @@ export const ageOk = (t: Pick<Title, 'cert'>, max: number) => max >= 3 || (AGE[t
 export interface Prefs { mood: string; genre: string; type: 'Either' | Kind; limit: number }
 export const defaultPrefs = (): Prefs => ({mood: 'Funny', genre: 'Any', type: 'Either', limit: 180});
 
-export type Status = 'saved' | 'watched' | 'skip';
+export type Status = 'saved' | 'watching' | 'watched' | 'skip';
 /** What's remembered about a title: enough to show it even if it later leaves the catalog. */
-export interface Entry { status: Status; at: number; name: string; type: Kind; year: number; poster: string; posterAlt?: string }
+export interface Entry { status: Status; at: number; name: string; type: Kind; year: number; poster: string; posterAlt?: string; season?: number; episode?: number }
 export type Library = Record<string, Entry>;

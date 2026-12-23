@@ -1,4 +1,5 @@
 // Picks titles. Pure: no screen, no storage. The rules are in docs/NOTES.md.
+import {taste, type Taste} from './taste';
 import type {Library, Prefs, Title} from './types';
 
 export interface Pick { title: Title; label: string; reason: string; shared: boolean }
@@ -7,10 +8,10 @@ export interface Batch { picks: Pick[]; left: number; total: number }
 const genreOk = (t: Title, p: Prefs) => p.genre === 'Any' || t.genres.includes(p.genre);
 const typeOk = (t: Title, p: Prefs) => p.type === 'Either' || p.type === t.type;
 
-/** Hard limits for everyone: on a service you have, not watched, not turned down, short enough. */
+/** Hard limits for everyone: on a service you have, not watched or halfway through, not turned down, short enough. */
 function allowed(titles: Title[], services: string[], lib: Library, limit: number) {
   return titles.filter(t => t.minutes <= limit && t.subs.some(s => services.includes(s))
-    && lib[t.id]?.status !== 'watched' && lib[t.id]?.status !== 'skip');
+    && (lib[t.id]?.status ?? 'saved') === 'saved');
 }
 /** TMDB's rating, pulled towards average when few people voted. 0 to 10. */
 export const quality = (t: Title) => (t.score * t.votes + 6.5 * 500) / (t.votes + 500);
@@ -26,15 +27,15 @@ const NONE: Seen = new Set();
 const freshFirst = (list: Title[], old: Seen) => old.size ? [...list.filter(t => !old.has(t.id)), ...list.filter(t => old.has(t.id))] : list;
 const again = (t: Title, old: Seen) => old.has(t.id) ? 'You were offered this one lately.' : '';
 
-export function soloPool(titles: Title[], services: string[], lib: Library, p: Prefs, old = NONE): Title[] {
-  return freshFirst(allowed(titles, services, lib, p.limit).filter(t => genreOk(t, p) && typeOk(t, p)).sort(byScore(t => liking(t, p))), old);
+export function soloPool(titles: Title[], services: string[], lib: Library, p: Prefs, old = NONE, mine: Taste | null = taste(titles, lib)): Title[] {
+  return freshFirst(allowed(titles, services, lib, p.limit).filter(t => genreOk(t, p) && typeOk(t, p)).sort(byScore(t => liking(t, p) + (mine?.nudge(t) ?? 0))), old);
 }
 
 export function soloBatch(titles: Title[], services: string[], lib: Library, p: Prefs, shown: string[], old = NONE): Batch {
-  const all = soloPool(titles, services, lib, p, old), pool = all.filter(t => !shown.includes(t.id));
+  const mine = taste(titles, lib), all = soloPool(titles, services, lib, p, old, mine), pool = all.filter(t => !shown.includes(t.id));
   const picks: Pick[] = [], first = !shown.length;
   const add = (t: Title | undefined, label: string, extra = '') => {
-    if (t) picks.push({title: t, label, shared: false, reason: [soloReason(t, p), extra, again(t, old)].filter(Boolean).join(' ')});
+    if (t) picks.push({title: t, label, shared: false, reason: [soloReason(t, p), mine?.why(t, p.genre), extra, again(t, old)].filter(Boolean).join(' ')});
   };
   const rest = () => {
     const all = pool.filter(t => !picks.some(x => x.title.id === t.id)), unseen = all.filter(t => !old.has(t.id)), free = unseen.length ? unseen : all;
@@ -54,7 +55,7 @@ export function soloBatch(titles: Title[], services: string[], lib: Library, p: 
   return {picks, left: pool.length - picks.length, total: all.length};
 }
 function soloReason(t: Title, p: Prefs) {
-  const fits = [p.genre !== 'Any' ? p.genre : '', t.moods.includes(p.mood) ? `a ${p.mood.toLowerCase()} mood` : ''].filter(Boolean);
+  const fits = [p.genre !== 'Any' ? p.genre : '', t.moods.includes(p.mood) ? `${an(p.mood.toLowerCase())} mood` : ''].filter(Boolean);
   return fits.length ? `Fits ${fits.join(' and ')}.` : `Not especially ${p.mood.toLowerCase()}, but highly rated.`;
 }
 

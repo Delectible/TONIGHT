@@ -3,13 +3,19 @@ import type {ComponentChildren} from 'preact';
 import {CHECKED, TITLES, byId} from './data';
 import {coupleBatch, couplePool, loosen, soloBatch, soloPool, type Batch, type Pick} from './core/engine';
 import {search, type Role} from './core/search';
+import {merge, pack, unpack} from './core/carry';
+import {advance, next, place} from './core/series';
 import {entry, load, loadSession, offer, save, saveSession, tonight, type Saved, type Session} from './core/store';
-import {AGES, SERVICES, ageOk, defaultPrefs, type Prefs, type Status, type Title} from './core/types';
+import {AGES, SERVICES, ageOk, defaultPrefs, type Entry, type Prefs, type Status, type Title} from './core/types';
 import {Poster} from './Poster';
 import {Choice, Marks, Meta, Questions, Where, go, kind, time, type Light, type MarkProps} from './bits';
 import {Duo, How, HOSTED, Join, myRoom} from './Duo';
 import {Logo} from './logos';
 import {Icon, Mark, type IconName} from './icons';
+
+/** Where TONIGHT lives now. Its first address still works, with a library of its own. */
+const HOME = 'https://tonight.dingodigital.app/', MOVED = location.hostname === 'tonight.darkroomcamera.app';
+const bringLink = (s: Saved) => (HOSTED && !MOVED ? location.origin + location.pathname : HOME) + '#/bring/' + pack(s);
 
 const route = () => { const [path, q = ''] = location.hash.replace(/^#\/?/, '').split('?'); return {path, query: new URLSearchParams(q).get('q') ?? ''}; };
 /** How deep a page is, so the next one slides in from the right side. */
@@ -32,10 +38,13 @@ export function App() {
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } scrollTo(0, 0); document.querySelector<HTMLElement>('main h1, main h2')?.focus({preventScroll: true}); }, [at.path]);
 
   const {services, library} = saved;
-  const mark = (t: Title | {id: string}, status: Status) => setSaved(s => {
-    const lib = {...s.library};
-    if (lib[t.id]?.status === status) delete lib[t.id];
-    else if ('genres' in t) lib[t.id] = entry(t, status);
+  // With a place in the series: move there. Without: the same mark again takes it away.
+  const mark: MarkProps['mark'] = (t, status, at) => setSaved(s => {
+    const lib = {...s.library}, was = lib[t.id];
+    if (at && was) lib[t.id] = {...was, status, at: Date.now(), ...(was.season && (was.status === 'saved' || was.status === 'skip') ? {} : at)};
+    else if (was?.status === status) delete lib[t.id];
+    else if (was) lib[t.id] = {...was, status, at: Date.now()};
+    else if ('genres' in t) lib[t.id] = {...entry(t, status), ...at};
     return {...s, library: lib};
   });
   const toggle = (name: string) => setSaved(s => ({...s, services: s.services.includes(name) ? s.services.filter(x => x !== name) : [...s.services, name]}));
@@ -56,7 +65,8 @@ export function App() {
   let page: ComponentChildren;
   const {path} = at;
   if (path === 'services') page = <Services on={services} toggle={toggle} age={saved.age} setAge={age => setSaved(s => ({...s, age}))} next={session && !session.now.length ? () => go(session.mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : undefined} />;
-  else if (path === 'library') page = <LibraryPage library={library} mark={mark} />;
+  else if (path === 'library') page = <LibraryPage services={services} library={library} mark={mark} link={bringLink(saved)} />;
+  else if (path.startsWith('bring/')) page = <Bring text={path.slice(6)} take={b => setSaved(s => merge(s, b))} />;
   else if (path === 'search') page = <SearchPage query={at.query} services={services} library={library} mark={mark} />;
   else if (session && path === 'me') page = <Questions key="me" title="What’s the vibe tonight?" sub="Picks stick to your answers: Sci-Fi means only Sci-Fi." prefs={session.a} set={p => setPrefs('a', p)} button="Find my picks" next={() => deal({...session, shown: []})} />;
   else if (session && path === 'together/how') page = <How bring={bring} services={services} />;
@@ -65,7 +75,7 @@ export function App() {
   else if (session && path === 'together') page = <Questions key="a" couple title="You first. What’s the mood?" sub="Answer for yourself, then hand over. You don’t have to agree." prefs={session.a} set={p => setPrefs('a', p)} button="Next: hand over" next={() => go('together/partner')} />;
   else if (session && path === 'together/partner') page = <Questions key="b" couple title="Now your partner." sub="Pass the device over. What are they in the mood for?" prefs={session.b} set={p => setPrefs('b', p)} button="Find our match" next={() => deal({...session, shown: []})} />;
   else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results pool={pool} age={saved.age} light={shine} spot={spot} session={session} services={services} library={library} mark={mark} batchFor={batchFor} deal={deal} />;
-  else page = <Home pool={pool} light={shine} services={services} start={start} />;
+  else page = <Home pool={pool} light={shine} services={services} start={start} library={library} mark={mark} moved={MOVED ? (services.length || Object.keys(library).length ? bringLink(saved) : HOME) : ''} />;
 
   const TABS: [string, string, IconName][] = [['', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['services', 'Services', 'services']];
   const tab = TABS.findIndex(([p]) => p === path), glowing = !path || path.endsWith('picks') || path === 'duo';
@@ -76,7 +86,7 @@ export function App() {
     {!stored && <p class="note" role="alert">This browser isn’t letting TONIGHT save, so your library will be gone when you close it. Private browsing does this.</p>}
     <main key={path} class={side.current}>{page}</main>
     <footer>Where to watch: US, checked {CHECKED}, from <a href="https://www.justwatch.com/us" target="_blank" rel="noopener noreferrer">JustWatch</a> through TMDB. Things move, so check before you settle in.<br />
-      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.10, a prototype</footer>
+      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.11, a prototype</footer>
   </div>;
 }
 
@@ -94,16 +104,18 @@ function hero(pool: Title[], services: string[]) {
   const day = Math.floor(Date.now() / 86_400_000);
   return mine.length < 3 ? [] : [0, 1, 2].map(i => mine[(day * 7 + i * Math.floor(mine.length / 3)) % mine.length]);
 }
-function Home({pool, services, start, light}: {pool: Title[]; services: string[]; start: (m: Session['mode']) => void; light: Light}) {
+function Home({pool, services, start, light, moved, library, mark}: {pool: Title[]; services: string[]; start: (m: Session['mode']) => void; light: Light; moved: string} & MarkProps) {
   const three = useMemo(() => hero(pool, services), [pool, services]);
   useEffect(() => light(three.map(t => t.poster), 1), [three]);
-  return <><div class="hero"><div><h1 tabIndex={-1}>Less scrolling. More watching.</h1>
+  const going = watching(library).filter(([id, e]) => next(byId.get(id), e)).slice(0, 3);
+  return <>{moved && <p class="note moved">TONIGHT has a new address: tonight.dingodigital.app. This one still works for now, but keeps its own library. <a href={moved}>{moved === HOME ? 'Go to the new one' : 'Take your library there'}</a></p>}<div class="hero"><div><h1 tabIndex={-1}>Less scrolling. More watching.</h1>
       <p class="lead">Three good picks from the services you already pay for.</p></div>
       <div class="fan" aria-hidden="true">{three.map((t, i) => <div key={t.id} style={{'--i': i - 1}}><Poster title={t} eager /></div>)}</div></div>
     <div class="modes">
       <button class="mode" onClick={() => start('solo')}><span class="ticket"><span class="what"><b>Just Me</b><span>Three picks that fit your mood.</span></span><i>1</i></span></button>
       <button class="mode two" onClick={() => start('couple')}><span class="ticket under" /><span class="ticket"><span class="what"><b>Together</b><span>Something you’ll both want to watch.</span></span><i>2</i></span></button></div>
     {myRoom() && <a class="resume" href="#/duo"><Icon name="two" />You’re picking together on two phones. <b>Go back to it</b></a>}
+    {going.length > 0 && <section class="going"><h3>Carry on</h3>{going.map(([id, e]) => <Going key={id} id={id} e={e} mark={mark} services={services} />)}</section>}
     <SearchBox />
     <section class="have"><h3>Your services</h3>{services.length
       ? <div class="logos">{services.map(s => <Logo key={s} name={s} />)}<a href="#/services">Change</a></div>
@@ -130,11 +142,11 @@ function CoverCheck() {
     {result && <p role="status">{result.length ? result.map(r => <span key={r}>{r}<br /></span>) : 'Testing…'}</p>}</details>;
 }
 
-const FLAG = {saved: 'Saved', watched: 'Watched', skip: 'Not for me'};
+const FLAG = {saved: 'Saved', watching: 'Watching', watched: 'Watched', skip: 'Not for me'};
 function Card({pick, services, place, spot, ...m}: {pick: Pick; services: string[]; place: number; spot: () => void} & MarkProps) {
   const t = pick.title, st = m.library[t.id]?.status;
   return <article class={'card' + (pick.shared ? ' shared' : '')} data-title={t.id} data-status={st} style={{'--i': place}} onMouseEnter={spot} onFocusCapture={spot}>
-    <div class="deal"><Poster title={t} eager />{st && <span key={st} class={'flag ' + st} aria-hidden="true"><Icon name={st} />{st !== 'saved' && FLAG[st]}</span>}</div>
+    <div class="deal"><Poster title={t} eager />{st && <span key={st} class={'flag ' + st} aria-hidden="true"><Icon name={st} />{(st === 'watched' || st === 'skip') && FLAG[st]}</span>}</div>
     <div class="head"><p class="label">{pick.label}</p><h3>{t.name}</h3><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div>
     <p class="why">{pick.reason}</p><p class="about">{t.about}</p><Where title={t} services={services} /><Marks title={t} {...m} /></article>;
 }
@@ -162,14 +174,39 @@ function Results({pool, age, light, spot, session, services, library, mark, batc
     <div class="dock pair"><button class="quiet" onClick={() => go(couple ? 'together' : 'me')}><Icon name="back" />Answers</button>
       {left > 0 && <button class="primary" onClick={() => deal(after)}>{left >= 3 ? 'Three more' : left === 1 ? 'One more' : 'Two more'}</button>}</div></div>;
 }
-function LibraryPage({library, mark}: MarkProps) {
+const watching = (l: MarkProps['library']) => Object.entries(l).filter(([, e]) => e.status === 'watching').sort((x, y) => y[1].at - x[1].at);
+/** One series you're in: what's next, one tap to move on, and a way to say you're somewhere else. */
+function Going({id, e, mark, services, full}: {id: string; e: Entry; mark: MarkProps['mark']; services: string[]; full?: boolean}) {
+  const t = byId.get(id), n = next(t, e), seasons = t?.seasons, open = t && t.subs.find(s => services.includes(s) && t.links[s]);
+  const on = () => { const {at, finished} = advance(t, e); mark({id}, finished ? 'watched' : 'watching', at); };
+  const last = n && t?.ended && advance(t, e).finished;
+  return <div class="show" data-title={id}><a href={'#/search?q=' + encodeURIComponent(e.name)} aria-label={e.name}><Poster title={t ?? e} /></a><div>
+    <b>{e.name}</b><p class="next" role="status">{n ? place(n) : 'You’re caught up'}</p>
+    <div class="row">{n ? <button class="chip" onClick={on}><Icon name="watched" />{last ? 'Finished it' : 'Watched it'}</button> : <button class="chip" onClick={() => mark({id}, 'watched', {season: e.season ?? 1, episode: e.episode ?? 1})}><Icon name="watched" />Done with it</button>}
+      {n && open && <a class="watch" href={t.links[open]} target="_blank" rel="noopener noreferrer" aria-label={`Open ${e.name} on ${open}`}><Logo name={open} /><span><Icon name="play" /><i>Open</i></span></a>}</div></div>
+    {full && <div class="row place">{seasons && <><select aria-label="Season" value={n?.season ?? e.season} onChange={x => mark({id}, 'watching', {season: +x.currentTarget.value, episode: 1})}>{seasons.map(([s]) => <option key={s} value={s}>Season {s}</option>)}</select>
+      <select aria-label="Next episode" value={n ? n.episode : 0} onChange={x => mark({id}, 'watching', {season: n?.season ?? e.season ?? 1, episode: +x.currentTarget.value})}>{!n && <option value={0}>Nothing new</option>}{Array.from({length: seasons.find(([s]) => s === (n?.season ?? e.season))?.[1] ?? 0}, (_, i) => <option key={i} value={i + 1}>Episode {i + 1}</option>)}</select></>}
+      <button class="plain" onClick={() => mark({id}, 'watching')}>Remove</button></div>}</div>;
+}
+function Bring({text, take}: {text: string; take: (b: NonNullable<ReturnType<typeof unpack>>) => void}) {
+  const b = useMemo(() => unpack(text, byId), [text]), n = b ? Object.keys(b.library).length : 0;
+  if (!b) return <><h2 tabIndex={-1}>This link isn’t whole.</h2><p class="sub">Part of it is missing. Copy it again from the library it came from.</p></>;
+  return <><h2 tabIndex={-1}>Bring your library here?</h2><p class="sub">{n === 1 ? 'One title' : `${n} titles`}{b.services.length > 0 && `, and your services: ${b.services.join(', ')}`}. What’s already in this browser stays.</p>
+    {b.unknown > 0 && <p class="hint">{b.unknown === 1 ? 'One title isn’t' : `${b.unknown} titles aren’t`} in this version’s list and can’t come along.</p>}
+    <button class="primary wide" onClick={() => { take(b); location.replace('#/library'); }}>Bring it here</button></>;
+}
+function LibraryPage({library, mark, services, link}: MarkProps & {services: string[]; link: string}) {
+  const [sent, setSent] = useState(''), going = watching(library);
+  const copy = async () => { try { await navigator.clipboard.writeText(link); setSent('Link copied. Open it on the other device.'); } catch { setSent('Couldn’t copy. Hold this link instead:'); } };
   const list = (s: Status) => Object.entries(library).filter(([, e]) => e.status === s).sort((x, y) => y[1].at - x[1].at);
   const section = (s: Status, name: string, empty: string) => <section class="shelf" data-shelf={s}><h3>{name}</h3>{list(s).length
     ? <div class="grid">{list(s).map(([id, e]) => <div key={id} class="item" data-title={id}><a href={'#/search?q=' + encodeURIComponent(e.name)}><Poster title={byId.get(id) ?? e} /></a><b>{e.name}</b><span class="meta">{e.year} {kind(e)}</span>
       <div class="marks">{s === 'saved' && byId.get(id) && <button onClick={() => mark(byId.get(id)!, 'watched')}>Watched</button>}<button onClick={() => mark({id}, s)}>Remove</button></div></div>)}</div>
     : <p class="hint">{empty}</p>}</section>;
-  return <><h2 tabIndex={-1}>Your library</h2><p class="sub">Kept in this browser. Opening a title never marks it watched; you do that.</p>
-    {section('saved', 'Watchlist', 'Tap Save on a title and it waits here.')}{section('watched', 'Watched', 'Titles you mark as watched won’t be picked again.')}{section('skip', 'Not for me', 'Titles you turn down won’t be picked again.')}</>;
+  return <><h2 tabIndex={-1}>Your library</h2><p class="sub">Kept in this browser. Opening a title never marks it watched; you do that. What you save and turn down nudges Just Me towards your taste.</p>
+    {going.length > 0 && <section class="shelf" data-shelf="watching"><h3>Watching</h3><div class="shows">{going.map(([id, e]) => <Going key={id} id={id} e={e} mark={mark} services={services} full />)}</div></section>}
+    {section('saved', 'Watchlist', 'Tap Save on a title and it waits here.')}{section('watched', 'Watched', 'Titles you mark as watched won’t be picked again.')}{section('skip', 'Not for me', 'Titles you turn down won’t be picked again.')}
+    {Object.keys(library).length > 0 && <section class="shelf"><h3>On another device</h3><p class="hint">The link holds a copy of this library. Anyone you give it to can see it.</p><div class="row"><button class="quiet flat" onClick={copy}>Copy the link</button><span role="status" class="hint">{sent}{sent.endsWith(':') && <> <a href={link}>your library</a></>}</span></div></section>}</>;
 }
 
 const DID: Record<Role, string> = {actor: 'Actor', director: 'Director', producer: 'Producer'};

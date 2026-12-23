@@ -24,6 +24,13 @@
 13. [x] -> 0.10.0, 2026-12-22. Together on two phones: send a link, answer
    privately, same three, a shared Yes wins.
 14. [ ] A server for live search and fresh availability.
-15. [ ] Seasons and episodes, in progress.
+15. [~] 0.11.0, waits for a push. Where you are in a series: Watching, the next
+   episode, one tap to move on, Carry on at home.
 16. [x] -> 0.10.0, 2026-12-22. Moved to tonight.dingodigital.app; the first
    address stays for now.
+17. [~] 0.11.0, waits for a push. Your library nudges Just Me, and the card says
+   how.
+18. [~] 0.11.0, waits for a push. A library travels by link: from the old address
+   to the new one, or to another device.
+19. [~] 0.11.0, waits for a push. Fresh titles and services; a refresh that
+   loses too many is refused.

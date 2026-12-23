@@ -1,5 +1,6 @@
 // Pieces more than one page uses.
 import type {load} from './core/store';
+import {short, start, type At} from './core/series';
 import {GENRES, MOODS, type Prefs, type Status, type Title} from './core/types';
 import {Icon, type IconName} from './icons';
 import {Logo} from './logos';
@@ -21,11 +22,12 @@ export function Questions({couple, title, sub, prefs, set, button, busy, next}: 
     <div class="dock"><button class="primary wide" disabled={busy} onClick={next}>{button}</button></div></div>;
 }
 
-export type MarkProps = {library: ReturnType<typeof load>['library']; mark: (t: Title | {id: string}, s: Status) => void};
+export type MarkProps = {library: ReturnType<typeof load>['library']; mark: (t: Title | {id: string}, s: Status, at?: At) => void};
 export function Marks({title, library, mark}: {title: Title} & MarkProps) {
-  const st = library[title.id]?.status;
-  return <div class="marks">{([['saved', 'Save', 'Saved'], ['watched', 'Watched', 'Watched'], ['skip', 'Not for me', 'Not for me']] as const).map(([s, off, on]) =>
-    <button key={s} aria-pressed={st === s} data-mark={s} onClick={() => mark(title, s)}><Icon name={s} />{st === s ? on : off}</button>)}</div>;
+  const e = library[title.id], st = e?.status, tv = title.type === 'TV';
+  return <div class={'marks' + (tv ? ' four' : '')}>{([['saved', 'Save', 'Saved'], ...(tv ? [['watching', 'Watching', '']] as const : []), ['watched', 'Watched', 'Watched'], ['skip', 'Not for me', 'Not for me']] as const).map(([s, off, on]) =>
+    <button key={s} aria-pressed={st === s} data-mark={s} onClick={() => s !== 'watching' ? mark(title, s) : st === s ? go('library') : mark(title, s, start(title))}
+      aria-label={s === 'watching' && st === s ? `Watching: ${short(title, e)}. Change it in your library` : undefined}><Icon name={s} />{st !== s ? off : on || short(title, e)}</button>)}</div>;
 }
 export function Where({title, services, shared}: {title: Title; services: string[]; shared?: boolean}) {
   const mine = title.subs.filter(s => services.includes(s)), others = title.subs.filter(s => !services.includes(s));

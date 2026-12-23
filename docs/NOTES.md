@@ -51,6 +51,27 @@ keys once. The current round is in sessionStorage.
 `offered` holds what was dealt tonight and on the evenings before (two weeks;
 an evening ends at 5 in the morning). Earlier ones go behind the rest.
 
+## Series
+`series.ts`. An entry with status `watching` holds the next episode to watch.
+The catalog has the episodes that are out per season, so moving on goes to the
+next season, stops at "caught up", and picks up again when a refresh knows
+more. Only a series that has ended moves to Watched by itself, after its last
+episode. A series you're in the middle of isn't offered as a new pick.
+
+## Taste
+`taste.ts`, Just Me only: on one phone Together would lean to its owner, and on
+two phones the library would have to leave the device.
+- Saved and watching count 1, watched 0.5, not for me -1; nothing below three
+  titles. Genres count against how common they are. At most 12 points for
+  genres and 8 for people; a mood match is 36 and filters are never touched.
+- The card gives a reason only when it's true (tests check every title).
+
+## Taking a library along
+`carry.ts`: `#/bring/<library>`; what's after # never reaches a server. Links
+are untrusted: known titles, services and whole numbers only, and nothing is
+added before a tap. The later mark wins. At tonight.darkroomcamera.app the home
+page offers this (Luca keeps that address for now).
+
 ## Look
 - One idea: cinema tickets. Main buttons have punched edges; Just Me is one
   ticket, Together a pair. Amber (`--bulb`) = chosen or go; blush = Together,
