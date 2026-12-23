@@ -2,7 +2,9 @@ export const SERVICES = ['Netflix', 'Hulu', 'Disney+', 'Prime Video', 'Apple TV'
 export type Service = (typeof SERVICES)[number];
 export const MOODS = ['Funny', 'Relaxed', 'Suspenseful', 'Exciting', 'Clever'] as const;
 export type Mood = (typeof MOODS)[number];
-export const GENRES = ['Any', 'Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Musical', 'Mystery', 'Reality', 'Romance', 'Sci-Fi', 'Sports', 'Thriller'] as const;
+/** Most asked for first, so the big ones are on the screen without scrolling. */
+export const GENRES = ['Comedy', 'Action', 'Drama', 'Horror', 'Thriller', 'Romance', 'Crime', 'Sci-Fi', 'Mystery', 'Adventure', 'Fantasy', 'Animation', 'Family', 'Musical', 'History', 'War', 'Western', 'Sports', 'Reality', 'Documentary'] as const;
+export const MOST_GENRES = 2;
 export type Kind = 'Movie' | 'TV';
 
 export interface Title {
@@ -10,6 +12,8 @@ export interface Title {
   genres: string[]; moods: string[]; minutes: number; about: string; cert: string;
   /** Series only: [season, episodes out], and whether it's over for good. */
   seasons?: [number, number][]; ended?: boolean;
+  /** On YouTube, checked to play on other pages. */
+  trailer?: string;
   score: number; votes: number; poster: string; posterAlt?: string;
   /** Included with a subscription in the US, on the catalog's `checked` date. */
   subs: string[]; free: string[]; rent: string[]; buy: string[];
@@ -22,8 +26,11 @@ export const AGES: [number, string][] = [[3, 'No limit'], [2, 'PG-13 and TV-14']
 const AGE: Record<string, number> = {G: 0, 'TV-G': 0, 'TV-Y': 0, 'TV-Y7': 0, PG: 1, 'TV-PG': 1, 'PG-13': 2, 'TV-14': 2, R: 3, 'TV-MA': 3, 'NC-17': 3};
 export const ageOk = (t: Pick<Title, 'cert'>, max: number) => max >= 3 || (AGE[t.cert] ?? 9) <= max;
 
-export interface Prefs { mood: string; genre: string; type: 'Either' | Kind; limit: number }
-export const defaultPrefs = (): Prefs => ({mood: 'Funny', genre: 'Any', type: 'Either', limit: 180});
+/** What someone asked for. Every part is a rule: mood 'Any' and no genres mean they don't mind; two genres mean both at once. */
+export interface Prefs { mood: string; genres: string[]; type: 'Either' | Kind; limit: number }
+export const defaultPrefs = (): Prefs => ({mood: 'Any', genres: [], type: 'Either', limit: 180});
+/** Answers from before 0.12 had one `genre`, or 'Any'. Rooms and open pages may still hold them. */
+export const asPrefs = (v: Prefs & {genre?: unknown}): Prefs => ({mood: v.mood, genres: Array.isArray(v.genres) ? v.genres : typeof v.genre === 'string' && v.genre !== 'Any' ? [v.genre] : [], type: v.type, limit: v.limit});
 
 export type Status = 'saved' | 'watching' | 'watched' | 'skip';
 /** What's remembered about a title: enough to show it even if it later leaves the catalog. */

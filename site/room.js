@@ -19,6 +19,7 @@ export class Room extends DurableObject {
         if (action === 'answer') rules.answer(room, who, rules.prefsFrom(body.prefs), TITLES);
         if (action === 'vote') rules.vote(room, who, body.round, body.id, body.vote);
         if (action === 'more') rules.more(room, body.round, TITLES);
+        if (action === 'split') rules.split(room, body.round, TITLES);
         if (action === 'leave') rules.leave(room);
       }
       if (action !== 'look') await this.ctx.storage.put('room', room);
@@ -35,7 +36,7 @@ const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 /** Long enough that nobody finds a room by trying. */
 const code = () => [...crypto.getRandomValues(new Uint8Array(40))].filter(b => b < 248).slice(0, 12).map(b => LETTERS[b % 31]).join('');
 const json = (status, body) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
-const ACTIONS = ['join', 'answer', 'vote', 'more', 'leave'];
+const ACTIONS = ['join', 'answer', 'vote', 'more', 'split', 'leave'];
 
 /** POST /api/rooms opens one; GET /api/rooms/<code> looks; POST /api/rooms/<code>/<action> acts. The phone's key is in Authorization. */
 export async function api(request, env) {

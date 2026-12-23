@@ -1,5 +1,5 @@
 // What this browser remembers. Carries over services and history from the v0.3 to v0.7 prototypes.
-import {SERVICES, type Library, type Prefs, type Status, type Title} from './types';
+import {SERVICES, asPrefs, type Library, type Prefs, type Status, type Title} from './types';
 
 const KEY = 'tonight_v1', SESSION = 'tonight_session';
 export interface Saved { services: string[]; library: Library; age: number; offered: Offered }
@@ -7,7 +7,7 @@ export interface Saved { services: string[]; library: Library; age: number; offe
 export interface Offered { night: number; tonight: string[]; before: Record<string, number> }
 /** A card as it was dealt. */
 export interface Dealt { id: string; label: string; reason: string; shared: boolean }
-export interface Session { mode: 'solo' | 'couple'; a: Prefs; b: Prefs; shown: string[]; now: Dealt[] }
+export interface Session { mode: 'solo' | 'couple'; a: Prefs; b: Prefs; shown: string[]; now: Dealt[]; /** Together: once nothing fits both, titles for one of you, in turns. Only after you say so. */ turns?: boolean }
 
 const parse = (s: string | null) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 export function read(area: () => Storage, key: string) { try { return parse(area().getItem(key)); } catch { return null; } }
@@ -44,5 +44,5 @@ export function tonight(o: Offered, night = nightOf()): Offered {
 export const offer = (o: Offered, ids: string[], night?: number): Offered => { const n = tonight(o, night); return {...n, tonight: [...new Set([...n.tonight, ...ids])]}; };
 export const entry = (t: Pick<Title, 'name' | 'type' | 'year' | 'poster' | 'posterAlt'>, status: Status) => ({status, at: Date.now(), name: t.name, type: t.type, year: t.year, poster: t.poster, ...(t.posterAlt ? {posterAlt: t.posterAlt} : {})});
 export const save = (s: Saved) => write(local, KEY, s);
-export const loadSession = (): Session | null => { const s = read(session, SESSION); return s && s.a && s.b && Array.isArray(s.shown) && Array.isArray(s.now) ? s : null; };
+export const loadSession = (): Session | null => { const s = read(session, SESSION); return s && s.a && s.b && Array.isArray(s.shown) && Array.isArray(s.now) ? {...s, a: asPrefs(s.a), b: asPrefs(s.b)} : null; };
 export const saveSession = (s: Session) => write(session, SESSION, s);

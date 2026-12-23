@@ -43,13 +43,13 @@ describe('your taste', () => {
     expect(share(all(ids, 'skip'))).toBeLessThan(share({})); expect(share(all(ids, 'saved'))).toBeGreaterThan(share({}));
   });
   it('never beats a filter, and never adds or loses a title', () => {
-    const l = all(top('Horror', 12), 'saved'), q = {...p, genre: 'Romance', type: 'Movie' as const, limit: 120}, ids = (x: Library) => soloPool(TITLES, ALL, x, q).map(t => t.id).sort();
+    const l = all(top('Horror', 12), 'saved'), q = {...p, genres: ['Romance'], type: 'Movie' as const, limit: 120}, ids = (x: Library) => soloPool(TITLES, ALL, x, q).map(t => t.id).sort();
     expect(ids(l)).toEqual(ids({}));
   });
   it('says only what is true', () => {
     const l = lib(Object.fromEntries([...top('Sci-Fi', 6).map(id => [id, 'saved'] as const), ...top('Romance', 6).map(id => [id, 'skip'] as const)])), m = taste(TITLES, l)!;
     let people = 0, genres = 0;
-    for (const t of TITLES) { const why = m.why(t, 'Any'); if (!why) continue;
+    for (const t of TITLES) { const why = m.why(t, []); if (!why) continue;
       const w = why.match(/^(?:By|From|With) (.+?), as in (.+), which you saved\.$/);
       if (w) { people++; const from = Object.keys(l).map(id => byId.get(id)!).find(x => x.name === w[2])!; expect(l[from.id].status).toBe('saved'); expect(from.id).not.toBe(t.id); for (const x of [t, from]) expect([...x.actors, ...x.directors, ...x.producers]).toContain(w[1]); }
       else { genres++; const g = why.match(/^You often go for (.+)\.$/)![1]; expect(t.genres).toContain(g); expect(Object.entries(l).filter(([id, e]) => e.status !== 'skip' && byId.get(id)!.genres.includes(g)).length).toBeGreaterThanOrEqual(3); } }

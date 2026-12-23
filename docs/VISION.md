@@ -5,9 +5,9 @@ or debating. TONIGHT makes the choice small: a few taps, three good options,
 each one really included with a service they have. Aim: decided in about two
 minutes (a target to test, not a fact).
 
-- **Just Me:** mood, genre, movie or series, time. Genre is strict.
-- **Together:** each answers for themselves. Shared matches first, then
-  compromises that take turns and say so. Later: each on their own phone,
+- **Just Me:** mood, genre, movie or series, time. Every answer is strict.
+- **Together:** each answers for themselves. Only shared matches;
+  when they run out it says so, and offers to take turns. Later: each on their own phone,
   joined by a link.
 - **Search:** titles, actors, directors, producers, with where to watch.
 - **Remember:** watchlist, watched, not for me. Later: seasons and episodes.

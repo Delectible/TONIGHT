@@ -69,18 +69,47 @@ test('runs out honestly and offers ways on', async ({page}) => {
   await page.getByRole('button', {name: /Any genre \(\d+\)/}).click(); await expect(page.locator('.card')).toHaveCount(3);
 });
 
-test('Together, Romance and Horror: fair, labelled, real covers', async ({page}) => {
+test('Together, Romance and Horror: says nothing fits both, then takes turns, fair, labelled, real covers', async ({page}) => {
   await open(page); await page.getByRole('button', {name: /Together/}).click(); if (APP.startsWith('http')) await page.getByRole('button', {name: /One phone/}).click();
   await pick(page, 'Genre', 'Romance'); await pick(page, 'Mood', 'Relaxed'); await page.getByRole('button', {name: /hand over/}).click();
   await expect(page.getByRole('heading', {name: 'Now your partner.'})).toBeVisible();
   await expect(page.getByRole('button', {name: 'Romance'})).toHaveAttribute('aria-pressed', 'false');
   await pick(page, 'Genre', 'Horror'); await pick(page, 'Mood', 'Suspenseful'); await page.getByRole('button', {name: 'Find our match'}).click();
+  await expect(page.getByRole('heading', {name: 'Nothing fits you both.'})).toBeVisible(); await shot(page, 'nothing-shared'); await page.getByRole('button', {name: /Take turns, one for each of you \(\d+\)/}).click(); await expect(page.locator('.card')).toHaveCount(3);
   const all: string[] = [];
   for (let i = 0; i < 4; i++) { if (i) { const b = (await cards(page))[0]; await page.getByRole('button', {name: 'Three more'}).click(); await expect.poll(async () => (await cards(page))[0]).not.toBe(b); }
     const now = await cards(page); expect(now).toHaveLength(3); all.push(...now); await coversReal(page); await shot(page, 'together' + i);
     expect(await page.locator('main').innerText()).not.toMatch(/person [12]/i); }
   const g = all.map(x => get(x).genres); expect(g.every(x => x.includes('Romance') || x.includes('Horror'))).toBe(true);
   expect(g.some(x => x.includes('Romance'))).toBe(true); expect(g.some(x => x.includes('Horror'))).toBe(true);
+});
+
+test('comedy and crime: both, to the end, then says so; Horror is on screen without scrolling', async ({page}) => {
+  await open(page, ['Netflix']); await page.getByRole('button', {name: /Just Me/}).click(); await page.waitForTimeout(500);
+  const horror = (await page.getByRole('button', {name: 'Horror', exact: true}).boundingBox())!, dock = (await page.locator('.dock .primary').boundingBox())!; expect(horror.y + horror.height).toBeLessThan(dock.y);
+  await pick(page, 'Genre', 'War'); await pick(page, 'Genre', 'Comedy'); await pick(page, 'Genre', 'Crime'); await expect(page.getByRole('button', {name: 'War', exact: true})).toHaveAttribute('aria-pressed', 'false'); await noSideScroll(page); await shot(page, 'two-genres');
+  await page.getByRole('button', {name: 'Find my picks'}).click(); const all: string[] = [];
+  for (let i = 0; i < 40; i++) { await expect.poll(async () => (await cards(page)).some(x => all.includes(x))).toBe(false); all.push(...await cards(page)); const more = page.getByRole('button', {name: /(Three|Two|One) more/}); if (!await more.count()) break; await more.click(); }
+  for (const t of all.map(get)) { expect(t.genres, t.name).toContain('Comedy'); expect(t.genres, t.name).toContain('Crime'); }
+  expect(all.length).toBeGreaterThan(8); await expect(page.getByRole('status')).toContainText('That’s everything that fits.'); await expect(page.getByRole('button', {name: /Just Comedy \(\d+\)/})).toBeVisible();
+});
+test('your answers sit above the picks, and changing one there deals again', async ({page}) => {
+  await open(page); await page.getByRole('button', {name: /Just Me/}).click(); await pick(page, 'Mood', 'Funny'); await pick(page, 'Genre', 'Crime'); await page.getByRole('button', {name: 'Find my picks'}).click();
+  const said = page.getByRole('group', {name: 'You asked for'}); await expect(said).toContainText('Funny'); await expect(said).toContainText('Crime'); await page.waitForTimeout(900); await shot(page, 'answers');
+  await said.getByRole('button', {name: 'Crime'}).click(); await pick(page, 'Genre', 'Action'); await expect(said).toContainText('Crime and Action'); await shot(page, 'answers-change'); await noSideScroll(page);
+  for (const t of (await cards(page)).map(get)) for (const g of ['Comedy', 'Crime', 'Action']) expect(t.genres).toContain(g);
+  await page.getByRole('button', {name: 'Done'}).click(); await said.getByRole('button', {name: 'Movies and series'}).click(); await pick(page, 'Movie or series', 'Series'); for (const t of (await cards(page)).map(get)) expect(t.type).toBe('TV');
+  await page.getByRole('button', {name: 'Answers'}).click(); await expect(page.getByRole('button', {name: 'Action', exact: true})).toHaveAttribute('aria-pressed', 'true');
+});
+test('trailers: a link in the downloaded file; on the site it plays over the page and stops when closed', async ({page}) => {
+  if (!APP.startsWith('http')) { await open(page); await page.goto(APP + '#/search?q=Severance'); await expect(page.locator('[data-title="tmdb-tv-95396"] a.trailer')).toHaveAttribute('href', /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/); }
+  const asked: string[] = [], at = 'https://tonight.dingodigital.app/'; if (!APP.startsWith('http')) await page.route(at, r => r.fulfill({contentType: 'text/html', body: fs.readFileSync('dist/index.html', 'utf8')}));
+  await page.route(/youtube/, r => { asked.push(r.request().url()); return r.fulfill({contentType: 'text/html', body: '<body style="background:#345">'}); });
+  await page.goto(at + '#/search?q=Severance'); const card = page.locator('[data-title="tmdb-tv-95396"]'); await expect(card).toBeVisible(); expect(asked).toEqual([]);
+  await card.getByRole('button', {name: 'Trailer for Severance'}).click(); const box = page.getByRole('dialog', {name: 'Trailer for Severance'}); await expect(box).toBeVisible(); await expect.poll(() => asked.length).toBe(1); expect(asked[0]).toMatch(/^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}\?/);
+  await noSideScroll(page); const b = (await box.boundingBox())!, v = page.viewportSize()!; expect(b.x).toBeGreaterThanOrEqual(0); expect(b.y).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(v.width); expect(b.y + b.height).toBeLessThanOrEqual(v.height); await page.screenshot({path: `shots/${test.info().project.name}-trailer.png`});
+  await box.getByRole('button', {name: 'Close'}).click(); await expect(page.locator('iframe')).toHaveCount(0); await expect(card.getByRole('button', {name: 'Trailer for Severance'})).toBeFocused();
+  await card.getByRole('button', {name: 'Trailer for Severance'}).click(); await page.keyboard.press('Escape'); await expect(page.locator('iframe')).toHaveCount(0);
 });
 
 test('save, watched and not-for-me: cards hold still, survive reload, leave the picks', async ({page}) => {

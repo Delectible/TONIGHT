@@ -21,3 +21,8 @@ it('carries over what the old prototype saved', () => {
   expect(Object.values(v.library).map(e => [e.name, e.status])).toEqual([['Interstellar', 'saved'], ['The Office', 'watched']]);
   expect(migrate(TITLES, null, null)).toMatchObject({services: [], library: {}, age: 3});
 });
+
+it('trailers are YouTube ids, and most titles have one', () => {
+  for (const t of TITLES) if (t.trailer !== undefined) expect(t.trailer).toMatch(/^[\w-]{11}$/); expect(TITLES.filter(t => t.trailer).length / TITLES.length).toBeGreaterThan(.85);
+});
+it('every genre has something to offer', () => { for (const g of GENRES) expect(TITLES.filter(t => t.subs.length && t.genres.includes(g)).length, g).toBeGreaterThan(20); });

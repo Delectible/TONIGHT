@@ -1,5 +1,5 @@
 // Together on two phones: two separate browsers against the hosted version and its real server code.
-import {expect, test, type Browser, type Page} from '@playwright/test';
+import {expect, test, type Browser, type BrowserContext, type Page} from '@playwright/test';
 import fs from 'node:fs';
 const SITE = process.env.LIVE ?? process.env.APP ?? 'http://localhost:8799/';
 const DATA = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')).titles as {id: string; name: string; genres: string[]; subs: string[]}[];
@@ -7,9 +7,11 @@ const get = (id: string) => DATA.find(t => t.id === id)!;
 const shot = (page: Page, name: string) => page.screenshot({path: `shots/${test.info().project.name}-duo-${name}.png`});
 const ids = (p: Page) => p.locator('.card').evaluateAll(e => e.map(x => (x as HTMLElement).dataset.title!));
 
+// Closed after each test, or they'd keep asking the server and use up its limit for the next one.
+const phones: BrowserContext[] = []; test.afterEach(async () => { await Promise.all(phones.splice(0).map(c => c.close())); });
 /** A phone of its own: nothing shared with the other one. */
 async function phone(browser: Browser, errors: string[], library: object = {}, services = ['Netflix', 'Hulu', 'Disney+', 'HBO Max']) {
-  const {viewport, isMobile, hasTouch} = test.info().project.use, page = await (await browser.newContext({viewport, isMobile, hasTouch})).newPage();
+  const {viewport, isMobile, hasTouch} = test.info().project.use, context = await browser.newContext({viewport, isMobile, hasTouch}), page = await context.newPage(); phones.push(context);
   page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL/.test(m.text())) errors.push(m.text()); });
   await page.goto(SITE); await page.evaluate(([services, library]) => { localStorage.tonight_v1 = JSON.stringify({services, library}); }, [services, library]); await page.reload(); return page;
 }
@@ -21,7 +23,7 @@ async function answer(p: Page, genre: string) { await p.getByRole('button', {nam
 const vote = (p: Page, i: number, v: string) => p.locator('.card').nth(i).locator(`[data-vote=${v}]`).click();
 async function both(browser: Browser, errors: string[], lib: object = {}) {
   const a = await phone(browser, errors), b = await phone(browser, errors, lib, []), link = await start(a);
-  await b.goto(link); await b.getByRole('button', {name: 'Join'}).click(); await answer(a, 'Romance'); await answer(b, 'Horror');
+  await b.goto(link); await b.getByRole('button', {name: 'Join'}).click(); await answer(a, 'Comedy'); await answer(b, 'Crime');
   for (const p of [a, b]) await expect(p.locator('.card')).toHaveCount(3); return {a, b, link};
 }
 
@@ -29,14 +31,14 @@ test('two phones: invite, answer privately, same three, a shared Yes wins on bot
   const errors: string[] = [], a = await phone(browser, errors), b = await phone(browser, errors, {}, []), said: string[] = [];
   const link = await start(a); await a.waitForTimeout(500); await shot(a, 'invite'); b.on('response', async r => { if (r.url().includes('/api/rooms')) said.push(await r.text().catch(() => '')); });
   await b.goto(link); await expect(b.getByRole('heading', {name: /invited/})).toBeVisible(); await b.waitForTimeout(500); await shot(b, 'join'); await b.getByRole('button', {name: 'Join'}).click(); await expect(b.getByText('You’re in.')).toBeVisible();
-  await expect(a.getByText('They’ve joined')).toBeVisible(); await answer(a, 'Romance'); await expect(a.getByRole('heading', {name: 'They’re still answering.'})).toBeVisible(); await shot(a, 'wait');
-  await expect(b.getByText('They’ve answered. Your turn.')).toBeVisible(); await answer(b, 'Horror');
+  await expect(a.getByText('They’ve joined')).toBeVisible(); await answer(a, 'Comedy'); await expect(a.getByRole('heading', {name: 'They’re still answering.'})).toBeVisible(); await shot(a, 'wait');
+  await expect(b.getByText('They’ve answered. Your turn.')).toBeVisible(); await answer(b, 'Crime');
   for (const p of [a, b]) await expect(p.locator('.card')).toHaveCount(3); const now = await ids(a); expect(await ids(b)).toEqual(now);
-  for (const t of now.map(get)) { expect(t.genres.some(g => g === 'Romance' || g === 'Horror')).toBe(true); expect(t.subs.some(s => ['Netflix', 'Hulu', 'Disney+', 'HBO Max'].includes(s))).toBe(true); }
+  for (const t of now.map(get)) { expect(t.genres).toContain('Comedy'); expect(t.genres).toContain('Crime'); expect(t.subs.some(s => ['Netflix', 'Hulu', 'Disney+', 'HBO Max'].includes(s))).toBe(true); }
   await vote(a, 0, 'no'); await vote(a, 1, 'yes'); await vote(a, 2, 'maybe'); await expect(a.getByRole('heading', {name: 'Your votes are in.'})).toBeVisible(); await a.waitForTimeout(1200); await shot(a, 'voted');
   // The chosen button stays readable under the finger or mouse that just tapped it.
   await a.locator('.card').nth(2).locator('[data-vote=maybe]').hover(); await expect(a.locator('.card').nth(2).locator('[data-vote=maybe]')).toHaveCSS('background-color', 'rgb(255, 241, 217)');
-  await expect(b.getByText('They’re done. Your turn.')).toBeVisible(); expect(await b.locator('[aria-pressed=true]').count()).toBe(0); expect(said.join()).not.toMatch(/Romance|"yes"|"maybe"/);
+  await expect(b.getByText('They’re done. Your turn.')).toBeVisible(); expect(await b.locator('[aria-pressed=true]').count()).toBe(0); expect(said.join()).not.toMatch(/Comedy|"yes"|"maybe"/);
   await vote(b, 1, 'yes');
   for (const p of [a, b]) { await expect(p.getByRole('heading', {name: 'You both said yes.'})).toBeVisible(); await expect(p.getByRole('heading', {name: get(now[1]).name, exact: true})).toBeVisible(); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); }
   await expect.poll(() => a.locator('.prize img').evaluate((e: HTMLImageElement) => e.naturalWidth), {timeout: 15000}).toBeGreaterThan(200); await a.waitForTimeout(900); await shot(a, 'won'); expect(errors).toEqual([]);
@@ -48,6 +50,13 @@ test('two phones: no match, then three others, once, even when both tap', async 
   for (const p of [a, b]) await expect(p.getByRole('heading', {name: 'No match in these three.'})).toBeVisible();
   await Promise.all([a, b].map(p => p.getByRole('button', {name: 'Three more'}).click().catch(() => {})));
   for (const p of [a, b]) await expect(p.locator('.card')).toHaveCount(3); const next = await ids(a); await expect.poll(() => ids(b)).toEqual(next); expect(next.some(x => first.includes(x))).toBe(false); expect(errors).toEqual([]);
+});
+
+test('two phones: nothing fits both, so they choose to take turns', async ({browser}) => {
+  const errors: string[] = [], a = await phone(browser, errors), b = await phone(browser, errors, {}, []); await b.goto(await start(a)); await b.getByRole('button', {name: 'Join'}).click();
+  await answer(a, 'Reality'); await answer(b, 'Western'); for (const p of [a, b]) await expect(p.getByRole('heading', {name: 'Nothing fits you both.'})).toBeVisible(); await expect(a.getByText(/\d+ titles fit one of you/)).toBeVisible(); await a.waitForTimeout(500); await shot(a, 'nothing');
+  await Promise.all([a, b].map(p => p.getByRole('button', {name: 'Take turns'}).click().catch(() => {}))); for (const p of [a, b]) await expect(p.locator('.card')).toHaveCount(3); const now = (await ids(a)).map(get); await expect.poll(() => ids(b)).toEqual(now.map(t => t.id));
+  for (const t of now) expect(t.genres.includes('Reality')).toBe(!t.genres.includes('Western')); await expect(a.getByRole('group', {name: 'You asked for'})).toContainText('Reality'); await expect(a.locator('main')).not.toContainText('asked for Western'); await a.waitForTimeout(900); await shot(a, 'turns'); expect(errors).toEqual([]);
 });
 
 test('two phones: a reload or a reopened link carries on, a third person can’t get in', async ({browser}) => {

@@ -4,7 +4,7 @@ import type {Library, Status, Title} from './types';
 
 const WEIGHT: Record<Status, number> = {saved: 1, watching: 1, watched: 0.5, skip: -1};
 const DID: Partial<Record<Status, string>> = {saved: 'which you saved', watching: 'which you’re watching', watched: 'which you watched'};
-export interface Taste { nudge: (t: Title) => number; why: (t: Title, asked: string) => string }
+export interface Taste { nudge: (t: Title) => number; why: (t: Title, asked: string[]) => string }
 const clamp = (n: number, m: number) => Math.max(-m, Math.min(m, n));
 /** The names that make a title what it is: who made it, and the leads. */
 const makers = (t: Title) => t.type === 'TV' ? t.producers.slice(0, 2) : t.directors.slice(0, 2);
@@ -31,7 +31,7 @@ export function taste(titles: Title[], lib: Library): Taste | null {
         const from = others(p, t).find(x => w(x) > 0)!;
         return `${makers(t).includes(p) ? (t.type === 'TV' ? 'From' : 'By') : 'With'} ${p}, as in ${from.name}, ${DID[lib[from.id].status]}.`;
       }
-      const g = t.genres.filter(g => g !== asked && (genres.get(g) ?? 0) >= 0.15 && often.get(g)! >= 3).sort((a, b) => genres.get(b)! - genres.get(a)!)[0];
+      const g = t.genres.filter(g => !asked.includes(g) && (genres.get(g) ?? 0) >= 0.15 && often.get(g)! >= 3).sort((a, b) => genres.get(b)! - genres.get(a)!)[0];
       return g ? `You often go for ${g}.` : '';
     },
   };

@@ -36,11 +36,13 @@ public.
 
 ## Picking (`engine.ts`)
 - Hard for everyone: on a service you have, fits the time, not watched, not
-  turned down. Solo: genre and type too.
+  turned down. Then every answer is a rule: type, mood and each genre (up to
+  two, and both must fit). "Any" is the default, so nobody narrows by accident.
 - Three places: the strongest match, the best known of the next 25, and one as
   unlike the first as possible. Not two from one film series, if avoidable.
-- Together: the shorter time counts. A title fits a person by genre and type.
-  Both > one > never neither. Compromises alternate, counted over all rounds.
+- Together: the shorter time counts. Only titles that fit both are dealt.
+  When those run out it stops and counts what fits one of them (`split`); only
+  after "Take turns" are those dealt, alternating, counted over all rounds.
 - Cards are stored as dealt, so saving or reloading doesn't reshuffle them.
 - When it runs out it says so and offers looser answers with real counts.
 
@@ -50,6 +52,12 @@ redraw lost saves when the page closed at once). Reads the old `tonight_v03_*`
 keys once. The current round is in sessionStorage.
 `offered` holds what was dealt tonight and on the evenings before (two weeks;
 an evening ends at 5 in the morning). Earlier ones go behind the rest.
+
+## Trailers
+The catalog keeps one YouTube id per title: the first official English trailer
+that YouTube's oEmbed says exists and may play on other pages. It plays in a
+dialog from youtube-nocookie.com; nothing is asked of YouTube before a tap. From
+a downloaded file YouTube refuses to play inside, so there it's a link.
 
 ## Series
 `series.ts`. An entry with status `watching` holds the next episode to watch.
@@ -63,7 +71,7 @@ episode. A series you're in the middle of isn't offered as a new pick.
 two phones the library would have to leave the device.
 - Saved and watching count 1, watched 0.5, not for me -1; nothing below three
   titles. Genres count against how common they are. At most 12 points for
-  genres and 8 for people; a mood match is 36 and filters are never touched.
+  genres and 8 for people; answers are never overridden.
 - The card gives a reason only when it's true (tests check every title).
 
 ## Taking a library along
@@ -94,7 +102,7 @@ page offers this (Luca keeps that address for now).
   Cloudflare Durable Object per room, wiped after a day. Screens: `src/Duo.tsx`.
   Only the hosted version has it; the downloaded file goes straight to one phone.
 - The server deals, so a phone never holds the other's answers or votes: `view()`
-  is everything a phone gets. Compromises say "leans your way / their way", not
+  is everything a phone gets. Compromises say whose turn it is, not
   which genre.
 - Services: those of whoever started it (that's usually the TV they'll use).
   Watched and turned-down titles of both are left out; the lower age limit counts.

@@ -24,13 +24,24 @@
 13. [x] -> 0.10.0, 2026-12-22. Together on two phones: send a link, answer
    privately, same three, a shared Yes wins.
 14. [ ] A server for live search and fresh availability.
-15. [~] 0.11.0, waits for a push. Where you are in a series: Watching, the next
+15. [x] -> 0.11.0, 2026-12-23. Where you are in a series: Watching, the next
    episode, one tap to move on, Carry on at home.
 16. [x] -> 0.10.0, 2026-12-22. Moved to tonight.dingodigital.app; the first
    address stays for now.
-17. [~] 0.11.0, waits for a push. Your library nudges Just Me, and the card says
+17. [x] -> 0.11.0, 2026-12-23. Your library nudges Just Me, and the card says
    how.
-18. [~] 0.11.0, waits for a push. A library travels by link: from the old address
+18. [x] -> 0.11.0, 2026-12-23. A library travels by link: from the old address
    to the new one, or to another device.
-19. [~] 0.11.0, waits for a push. Fresh titles and services; a refresh that
+19. [x] -> 0.11.0, 2026-12-23. Fresh titles and services; a refresh that
    loses too many is refused.
+20. [~] 0.12.0, waits for a push. Comedy and crime means both: two genres, moods
+   are rules too, and Together stops when nothing fits both, then takes turns
+   only if you say so.
+21. [~] 0.12.0, waits for a push. All genres in reach on a phone, most asked for
+   first; War and Western added. 1,735 titles, 1,647 with a trailer.
+22. [~] 0.12.0, waits for a push. Your answers above the picks; tap one to change
+   it there.
+23. [~] 0.12.0, waits for a push. Trailers, played over the page.
+24. [ ] Favorites, and picks from them.
+25. [ ] More like this, and why.
+26. [ ] A look that isn't cheesy, with a new name and a popcorn logo.

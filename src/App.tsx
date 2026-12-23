@@ -8,7 +8,7 @@ import {advance, next, place} from './core/series';
 import {entry, load, loadSession, offer, save, saveSession, tonight, type Saved, type Session} from './core/store';
 import {AGES, SERVICES, ageOk, defaultPrefs, type Entry, type Prefs, type Status, type Title} from './core/types';
 import {Poster} from './Poster';
-import {Choice, Marks, Meta, Questions, Where, go, kind, time, type Light, type MarkProps} from './bits';
+import {Answers, Choice, Marks, Meta, Questions, Where, go, kind, type Light, type MarkProps} from './bits';
 import {Duo, How, HOSTED, Join, myRoom} from './Duo';
 import {Logo} from './logos';
 import {Icon, Mark, type IconName} from './icons';
@@ -52,11 +52,11 @@ export function App() {
   // The age limit takes titles out before anything else is decided. Titles from earlier evenings go last.
   const pool = useMemo(() => TITLES.filter(t => ageOk(t, saved.age)), [saved.age]);
   const old = useMemo(() => new Set(Object.keys(tonight(saved.offered).before)), [saved.offered]);
-  const batchFor = (s: Session): Batch => s.mode === 'solo' ? soloBatch(pool, services, library, s.a, s.shown, old) : coupleBatch(pool, services, library, s.a, s.b, s.shown, old);
+  const batchFor = (s: Session): Batch => s.mode === 'solo' ? soloBatch(pool, services, library, s.a, s.shown, old) : coupleBatch(pool, services, library, s.a, s.b, s.shown, old, s.turns);
   const start = (mode: Session['mode']) => { setSession({mode, a: defaultPrefs(), b: defaultPrefs(), shown: [], now: []}); go(services.length ? (mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : 'services'); };
   const deal = (s: Session) => { const now = batchFor(s).picks.map(({title, ...p}) => ({...p, id: title.id}));
     setSession({...s, now}); setSaved(x => ({...x, offered: offer(x.offered, now.map(p => p.id))})); go(s.mode === 'solo' ? 'me/picks' : 'together/picks'); scrollTo(0, 0); };
-  const setPrefs = (who: 'a' | 'b', p: Prefs) => { if (session) setSession({...session, [who]: p, shown: [], now: []}); };
+  const setPrefs = (who: 'a' | 'b', p: Prefs) => { if (session) setSession({...session, [who]: p, shown: [], now: [], turns: false}); };
 
   const shine: Light = (p, i) => { setLit(p); setSpot(i); };
   // What this phone adds to a room: never offer these, offer these last, stay below this rating.
@@ -68,12 +68,12 @@ export function App() {
   else if (path === 'library') page = <LibraryPage services={services} library={library} mark={mark} link={bringLink(saved)} />;
   else if (path.startsWith('bring/')) page = <Bring text={path.slice(6)} take={b => setSaved(s => merge(s, b))} />;
   else if (path === 'search') page = <SearchPage query={at.query} services={services} library={library} mark={mark} />;
-  else if (session && path === 'me') page = <Questions key="me" title="What’s the vibe tonight?" sub="Picks stick to your answers: Sci-Fi means only Sci-Fi." prefs={session.a} set={p => setPrefs('a', p)} button="Find my picks" next={() => deal({...session, shown: []})} />;
+  else if (session && path === 'me') page = <Questions key="me" title="What’s the vibe?" sub="Picks stick to your answers. Skip what you don’t mind." prefs={session.a} set={p => setPrefs('a', p)} button="Find my picks" next={() => deal({...session, shown: [], turns: false})} />;
   else if (session && path === 'together/how') page = <How bring={bring} services={services} />;
   else if (path.startsWith('join/')) page = <Join code={path.slice(5)} bring={bring} />;
   else if (path === 'duo') page = <Duo light={shine} spot={spot} library={library} mark={mark} offered={ids => setSaved(x => ({...x, offered: offer(x.offered, ids)}))} />;
   else if (session && path === 'together') page = <Questions key="a" couple title="You first. What’s the mood?" sub="Answer for yourself, then hand over. You don’t have to agree." prefs={session.a} set={p => setPrefs('a', p)} button="Next: hand over" next={() => go('together/partner')} />;
-  else if (session && path === 'together/partner') page = <Questions key="b" couple title="Now your partner." sub="Pass the device over. What are they in the mood for?" prefs={session.b} set={p => setPrefs('b', p)} button="Find our match" next={() => deal({...session, shown: []})} />;
+  else if (session && path === 'together/partner') page = <Questions key="b" couple title="Now your partner." sub="Pass the device over. What are they in the mood for?" prefs={session.b} set={p => setPrefs('b', p)} button="Find our match" next={() => deal({...session, shown: [], turns: false})} />;
   else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results pool={pool} age={saved.age} light={shine} spot={spot} session={session} services={services} library={library} mark={mark} batchFor={batchFor} deal={deal} />;
   else page = <Home pool={pool} light={shine} services={services} start={start} library={library} mark={mark} moved={MOVED ? (services.length || Object.keys(library).length ? bringLink(saved) : HOME) : ''} />;
 
@@ -86,7 +86,7 @@ export function App() {
     {!stored && <p class="note" role="alert">This browser isn’t letting TONIGHT save, so your library will be gone when you close it. Private browsing does this.</p>}
     <main key={path} class={side.current}>{page}</main>
     <footer>Where to watch: US, checked {CHECKED}, from <a href="https://www.justwatch.com/us" target="_blank" rel="noopener noreferrer">JustWatch</a> through TMDB. Things move, so check before you settle in.<br />
-      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.11, a prototype</footer>
+      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.12, a prototype</footer>
   </div>;
 }
 
@@ -148,7 +148,7 @@ function Card({pick, services, place, spot, ...m}: {pick: Pick; services: string
   return <article class={'card' + (pick.shared ? ' shared' : '')} data-title={t.id} data-status={st} style={{'--i': place}} onMouseEnter={spot} onFocusCapture={spot}>
     <div class="deal"><Poster title={t} eager />{st && <span key={st} class={'flag ' + st} aria-hidden="true"><Icon name={st} />{(st === 'watched' || st === 'skip') && FLAG[st]}</span>}</div>
     <div class="head"><p class="label">{pick.label}</p><h3>{t.name}</h3><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div>
-    <p class="why">{pick.reason}</p><p class="about">{t.about}</p><Where title={t} services={services} /><Marks title={t} {...m} /></article>;
+    {pick.reason && <p class="why">{pick.reason}</p>}<p class="about">{t.about}</p><Where title={t} services={services} /><Marks title={t} {...m} /></article>;
 }
 
 function Results({pool, age, light, spot, session, services, library, mark, batchFor, deal}: {pool: Title[]; age: number; light: Light; spot: number; session: Session; services: string[]; batchFor: (s: Session) => Batch; deal: (s: Session) => void} & MarkProps) {
@@ -160,17 +160,18 @@ function Results({pool, age, light, spot, session, services, library, mark, batc
   // On a phone the card in front lights the room.
   const slid = () => { const el = row.current; if (!el) return; const w = el.scrollWidth - el.clientWidth; if (w > 0 && picks.length) { const i = Math.round(el.scrollLeft / w * (picks.length - 1)); if (i !== spot) light(posters, i); } };
   const after: Session = {...session, shown: [...shown, ...now.map(p => p.id)]};
-  const left = useMemo(() => { const n = batchFor(after); return n.picks.length + n.left; }, [session, services, library, pool]);
-  const count = (c: Partial<Prefs>) => { const pa = {...a, ...c}, pb = {...b, ...c}; if (!couple) return soloPool(pool, services, library, pa).length; const p = couplePool(pool, services, library, pa, pb); return p.both.length + p.a.length + p.b.length; };
-  const compromise = couple && picks.some(p => !p.shared), only = couple && picks.every(p => !p.shared);
+  const {left, split} = useMemo(() => { const n = batchFor(after); return {left: n.picks.length + n.left, split: session.turns ? 0 : n.split ?? 0}; }, [session, services, library, pool]);
+  const count = (c: Partial<Prefs>) => { const pa = {...a, ...c}, pb = {...b, ...c}; if (!couple) return soloPool(pool, services, library, pa).length; const p = couplePool(pool, services, library, pa, pb); return p.both.length; };
+  const again = (c: Partial<Session>) => deal({...session, shown: [], now: [], turns: false, ...c}), only = picks.every(p => !p.shared);
   return <div class={'results' + (couple ? ' blush' : '')}>
-    <h2 tabIndex={-1}>{!picks.length ? 'Nothing fits those answers.' : couple ? 'Tonight, together.' : picks.length === 3 ? 'Your three picks.' : picks.length === 1 ? 'One title fits.' : 'Two titles fit.'}</h2>
+    <h2 tabIndex={-1}>{!picks.length ? couple ? 'Nothing fits you both.' : 'Nothing fits those answers.' : couple ? 'Tonight, together.' : picks.length === 3 ? 'Your three picks.' : picks.length === 1 ? 'One title fits.' : 'Two titles fit.'}</h2>
     {!services.length ? <p class="sub">Choose at least one streaming service first. <a href="#/services">Choose services</a></p>
-      : <p class="sub">{only ? 'Nothing left covers both wishes at once, so these take turns.' : compromise ? 'Shared matches first, then fair compromises.' : couple ? 'These fit what you both asked for.' : [a.genre === 'Any' ? 'Any genre' : a.genre, a.type === 'TV' ? 'series' : a.type === 'Movie' ? 'movies' : 'movies and series', 'up to ' + time(a.limit)].join(', ')}</p>}
+      : <div class="answers"><Answers name={couple ? 'You' : undefined} prefs={a} set={a => again({a})} />{couple && <Answers name="Your partner" prefs={b} set={b => again({b})} />}
+        {couple && picks.length > 0 && <p class="sub">{only ? 'These take turns: each fits one of you.' : 'These fit everything you both asked for.'}</p>}</div>}
     <div class="cards" ref={row} onScroll={slid}>{picks.map((p, i) => <Card key={p.title.id} place={i} spot={() => { if (matchMedia('(min-width:860px)').matches) light(posters, i); }} pick={p} services={services} library={library} mark={mark} />)}</div>
-    {services.length > 0 && left === 0 && <div class="note" role="status"><b>{picks.length ? 'That’s everything that fits.' : 'No titles on your services match.'}</b> Try one of these:
-      <div class="chips">{loosen(count, couple ? [a, b] : [a]).map(o => <button key={o.label} class="chip" onClick={() => deal({...session, a: {...a, ...o.change}, b: {...b, ...o.change}, shown: [], now: []})}>{o.label} ({o.total})</button>)}
-        {shown.length > 0 && <button class="chip" onClick={() => deal({...session, shown: []})}>Start again from the top</button>}<a class="chip" href="#/services">{age < 3 ? 'Change the age limit or services' : 'Add a service'}</a></div></div>}
+    {services.length > 0 && left === 0 && <div class="note" role="status"><b>{picks.length ? couple && !session.turns ? 'That’s everything that fits you both.' : 'That’s everything that fits.' : 'No titles on your services match.'}</b> Try one of these:
+      <div class="chips">{split > 0 && <button class="chip" onClick={() => deal({...after, turns: true})}>Take turns, one for each of you ({split})</button>}{loosen(count, couple ? [a, b] : [a]).map(o => <button key={o.label} class="chip" onClick={() => again({a: {...a, ...o.change}, b: {...b, ...o.change}})}>{o.label} ({o.total})</button>)}
+        {shown.length > 0 && <button class="chip" onClick={() => again({})}>Start again from the top</button>}<a class="chip" href="#/services">{age < 3 ? 'Change the age limit or services' : 'Add a service'}</a></div></div>}
     <div class="dock pair"><button class="quiet" onClick={() => go(couple ? 'together' : 'me')}><Icon name="back" />Answers</button>
       {left > 0 && <button class="primary" onClick={() => deal(after)}>{left >= 3 ? 'Three more' : left === 1 ? 'One more' : 'Two more'}</button>}</div></div>;
 }
