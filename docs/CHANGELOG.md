@@ -45,3 +45,5 @@
 24. [ ] Favorites, and picks from them.
 25. [ ] More like this, and why.
 26. [ ] A look that isn't cheesy, with a new name and a popcorn logo.
+27. [ ] One favorite each: Together from two titles they love.
+28. [ ] Same two again, without a new link.
