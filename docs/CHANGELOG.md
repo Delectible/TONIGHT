@@ -34,14 +34,14 @@
    to the new one, or to another device.
 19. [x] -> 0.11.0, 2026-12-23. Fresh titles and services; a refresh that
    loses too many is refused.
-20. [~] 0.12.0, waits for a push. Comedy and crime means both: two genres, moods
+20. [x] -> 0.12.0, 2026-12-23. Comedy and crime means both: two genres, moods
    are rules too, and Together stops when nothing fits both, then takes turns
    only if you say so.
-21. [~] 0.12.0, waits for a push. All genres in reach on a phone, most asked for
+21. [x] -> 0.12.0, 2026-12-23. All genres in reach on a phone, most asked for
    first; War and Western added. 1,735 titles, 1,647 with a trailer.
-22. [~] 0.12.0, waits for a push. Your answers above the picks; tap one to change
+22. [x] -> 0.12.0, 2026-12-23. Your answers above the picks; tap one to change
    it there.
-23. [~] 0.12.0, waits for a push. Trailers, played over the page.
+23. [x] -> 0.12.0, 2026-12-23. Trailers, played over the page.
 24. [ ] Favorites, and picks from them.
 25. [ ] More like this, and why.
 26. [ ] A look that isn't cheesy, with a new name and a popcorn logo.
