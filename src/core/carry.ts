@@ -1,14 +1,15 @@
 // A library as a link, to take it to another address or device. The part after # never reaches a server.
-import {entry, type Saved} from './store';
+import {entry, known, type Saved} from './store';
 import {isCode, type Code} from './where';
-import {SERVICES, type Library, type Status, type Title} from './types';
+import {SERVICES, type Library, type Loves, type Status, type Title} from './types';
 
 const STATUS: Status[] = ['saved', 'watched', 'skip', 'watching'];
-export function pack(s: Saved, known: ReadonlyMap<string, Title>): string {
-  const l = Object.entries(s.library).map(([id, e]) => [id.replace(/^tmdb-/, ''), STATUS.indexOf(e.status), Math.round(e.at / 1000), ...(known.has(id) ? e.season ? [e.season, e.episode ?? 1] : [] : [e.season ?? 0, e.episode ?? 0, [e.name, e.type, e.year, e.poster]])]);
-  return btoa(JSON.stringify([1, s.services.map(x => SERVICES.indexOf(x)), s.age, l, s.country])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export function pack(s: Saved, ours: ReadonlyMap<string, Title>): string {
+  const l = Object.entries(s.library).map(([id, e]) => [id.replace(/^tmdb-/, ''), STATUS.indexOf(e.status), Math.round(e.at / 1000), ...(ours.has(id) ? e.season ? [e.season, e.episode ?? 1] : [] : [e.season ?? 0, e.episode ?? 0, [e.name, e.type, e.year, e.poster]])]);
+  const h = Object.entries(s.loves).map(([id, e]) => [id.replace(/^tmdb-/, ''), Math.round(e.at / 1000), ...(ours.has(id) ? [] : [[e.name, e.type, e.year, e.poster]])]);
+  return btoa(JSON.stringify([1, s.services.map(x => SERVICES.indexOf(x)), s.age, l, s.country, h])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-export interface Brought { country: Code; services: string[]; age: number; library: Library; unknown: number }
+export interface Brought { country: Code; services: string[]; age: number; library: Library; loves: Loves; unknown: number }
 /** A title that isn't in our list brings its own name and cover. */
 function own(id: unknown, v: unknown): (Pick<Title, 'id' | 'name' | 'type' | 'year' | 'poster'>) | undefined {
   if (typeof id !== 'string' || !/^(movie|tv)-\d{1,9}$/.test(id) || !Array.isArray(v)) return undefined;
@@ -19,7 +20,7 @@ const whole = (n: unknown, max: number): n is number => Number.isInteger(n) && (
 /** Anyone can write such a link, so nothing in it is trusted: only titles, services and numbers that look right come through. */
 export function unpack(text: string, byId: Map<string, Title>): Brought | null {
   try {
-    const [v, services, age, list, country] = JSON.parse(atob(text.replace(/-/g, '+').replace(/_/g, '/')));
+    const [v, services, age, list, country, hearts] = JSON.parse(atob(text.replace(/-/g, '+').replace(/_/g, '/')));
     if (v !== 1 || !Array.isArray(services) || !Array.isArray(list)) return null;
     const library: Library = {}; let unknown = 0;
     for (const row of list) {
@@ -28,12 +29,19 @@ export function unpack(text: string, byId: Map<string, Title>): Brought | null {
       if (!t || !status) { unknown++; continue; }
       library[t.id] = {...entry(t, status), at: whole(at, Date.now() / 1000) ? at * 1000 : Date.now(), ...(t.type === 'TV' && whole(season, 9999) && whole(episode, 9999) ? {season, episode} : {})};
     }
-    return {country: isCode(country) ? country : 'US', services: SERVICES.filter((_, i) => services.includes(i)), age: [0, 1, 2].includes(age) ? age : 3, library, unknown};
+    const loves: Loves = {};
+    for (const row of Array.isArray(hearts) ? hearts : []) {
+      const [id, at, extra] = Array.isArray(row) ? row : [], t = byId.get('tmdb-' + id) ?? own(id, extra);
+      if (t) loves[t.id] = {...known(t), at: whole(at, Date.now() / 1000) ? at * 1000 : Date.now()}; else unknown++;
+    }
+    return {country: isCode(country) ? country : 'US', services: SERVICES.filter((_, i) => services.includes(i)), age: [0, 1, 2].includes(age) ? age : 3, library, loves, unknown};
   } catch { return null; }
 }
 /** What's here stays; for the same title the later mark counts, and the lower age limit. The country comes along only to a place where nothing was chosen yet. */
 export function merge(s: Saved, b: Brought): Saved {
   const library = {...s.library};
   for (const [id, e] of Object.entries(b.library)) if (!library[id] || library[id].at < e.at) library[id] = e;
-  return {...s, country: s.services.length ? s.country : b.country, library, services: SERVICES.filter(x => s.services.includes(x) || b.services.includes(x)), age: Math.min(s.age, b.age)};
+  const loves = {...b.loves, ...s.loves};
+  for (const id of Object.keys(loves)) if (library[id]?.status === 'skip') { if (library[id].at > loves[id].at) delete loves[id]; else delete library[id]; }
+  return {...s, loves, country: s.services.length ? s.country : b.country, library, services: SERVICES.filter(x => s.services.includes(x) || b.services.includes(x)), age: Math.min(s.age, b.age)};
 }

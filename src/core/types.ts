@@ -1,5 +1,7 @@
 export {SERVICES} from './where';
 export const MOODS = ['Funny', 'Relaxed', 'Suspenseful', 'Exciting', 'Clever'] as const;
+/** Just Me only, in the place of a mood: closest to the titles with a heart. */
+export const FAVORITES = 'Favorites';
 export type Mood = (typeof MOODS)[number];
 /** Most asked for first, so the big ones are on the screen without scrolling. */
 export const GENRES = ['Comedy', 'Action', 'Drama', 'Horror', 'Thriller', 'Romance', 'Crime', 'Sci-Fi', 'Mystery', 'Adventure', 'Fantasy', 'Animation', 'Family', 'Musical', 'History', 'War', 'Western', 'Sports', 'Reality', 'Documentary'] as const;
@@ -14,6 +16,8 @@ export interface Title {
   /** On YouTube, checked to play on other pages. */
   trailer?: string;
   score: number; votes: number; poster: string; posterAlt?: string;
+  /** What the story is about: numbers into core/story.json. */
+  words?: number[];
   /** Other names it goes by. */
   aka?: string[];
   /** In one country, on the catalog's `checked` date: on which services, and where else it's free, to rent or to buy. */
@@ -39,3 +43,6 @@ export type Status = 'saved' | 'watching' | 'watched' | 'skip';
 /** What's remembered about a title: enough to show it even if it later leaves the catalog. */
 export interface Entry { status: Status; at: number; name: string; type: Kind; year: number; poster: string; posterAlt?: string; season?: number; episode?: number }
 export type Library = Record<string, Entry>;
+/** A heart, apart from the library: a favorite can be saved, watched, or neither. */
+export type Known = Pick<Entry, 'name' | 'type' | 'year' | 'poster' | 'posterAlt'>;
+export type Loves = Record<string, Known & {at: number}>;

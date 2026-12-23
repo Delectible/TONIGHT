@@ -42,7 +42,8 @@
 22. [x] -> 0.12.0, 2026-12-23. Your answers above the picks; tap one to change
    it there.
 23. [x] -> 0.12.0, 2026-12-23. Trailers, played over the page.
-24. [ ] Favorites, and picks from them.
+24. [~] 0.15.0, waits for a push. Favorites: a heart on every title, a quick
+   start, picks like them that say why, and "How was it?" the next evening.
 25. [ ] More like this, and why.
 26. [ ] A look that isn't cheesy, with a new name and a popcorn logo.
 27. [ ] One favorite each: Together from two titles they love.

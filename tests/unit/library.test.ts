@@ -59,13 +59,13 @@ describe('your taste', () => {
 
 describe('taking a library along', () => {
   const none = {night: 0, tonight: [], before: {}}, good = named('The Good Place'), dune = TITLES.find(t => t.type === 'Movie')!;
-  const s: Saved = {country: 'US', services: ['Netflix', 'Hulu'], age: 2, offered: none, library: {[good.id]: {...entry(good, 'watching'), season: 2, episode: 5}, ...lib({[dune.id]: 'saved'})}};
+  const s: Saved = {country: 'US', services: ['Netflix', 'Hulu'], age: 2, offered: none, loves: {}, library: {[good.id]: {...entry(good, 'watching'), season: 2, episode: 5}, ...lib({[dune.id]: 'saved'})}};
   it('comes out as it went in', () => {
     const b = unpack(pack(s, byId), byId)!; expect(pack(s, byId)).toMatch(/^[\w-]+$/);
     expect(b.services).toEqual(s.services); expect(b.age).toBe(2); expect(b.library[good.id]).toMatchObject({status: 'watching', season: 2, episode: 5, name: 'The Good Place'}); expect(b.library[dune.id].status).toBe('saved');
   });
   it('the later mark wins, nothing here is lost', () => {
-    const here: Saved = {country: 'US', services: ['Peacock'], age: 3, offered: none, library: {[dune.id]: {...entry(dune, 'watched'), at: Date.now() + 5000}}}, m = merge(here, unpack(pack(s, byId), byId)!);
+    const here: Saved = {country: 'US', services: ['Peacock'], age: 3, offered: none, loves: {}, library: {[dune.id]: {...entry(dune, 'watched'), at: Date.now() + 5000}}}, m = merge(here, unpack(pack(s, byId), byId)!);
     expect(m.library[dune.id].status).toBe('watched'); expect(Object.keys(m.library)).toHaveLength(2); expect(m.services).toEqual(['Netflix', 'Hulu', 'Peacock']); expect(m.age).toBe(2);
   });
   it('trusts nothing in a link', () => {
@@ -77,7 +77,7 @@ describe('taking a library along', () => {
 });
 it('a title we don’t list travels with its own name and cover, and nothing odd gets in that way', () => {
   const e = {status: 'saved' as const, at: Date.now(), name: 'The <b>Lost</b> Room', type: 'TV' as const, year: 2006, poster: '/abc.jpg', season: 1, episode: 2};
-  const b = unpack(pack({country: 'AU', services: [], age: 3, offered: {night: 0, tonight: [], before: {}}, library: {'tmdb-tv-3868': e}}, byId), byId)!; expect(b.unknown).toBe(0); expect(b.library['tmdb-tv-3868']).toMatchObject({name: e.name, year: 2006, poster: '/abc.jpg', season: 1, episode: 2, type: 'TV'}); expect(b.country).toBe('AU');
+  const b = unpack(pack({country: 'AU', services: [], age: 3, offered: {night: 0, tonight: [], before: {}}, loves: {}, library: {'tmdb-tv-3868': e}}, byId), byId)!; expect(b.unknown).toBe(0); expect(b.library['tmdb-tv-3868']).toMatchObject({name: e.name, year: 2006, poster: '/abc.jpg', season: 1, episode: 2, type: 'TV'}); expect(b.country).toBe('AU');
   const odd = (id: unknown, extra: unknown) => unpack(btoa(JSON.stringify([1, [], 3, [[id, 0, 1, 0, 0, extra]]])), byId)!.unknown;
   for (const [id, x] of [['tv-3868', ['A', 'TV', 2006, 'https://evil.example/x.jpg']], ['tv-3868', ['A', 'TV', 2006, '//evil/x.jpg']], ['__proto__', ['A', 'TV', 2006, '/a.jpg']], ['tv-3868', [5, 'TV', 2006, '/a.jpg']], ['tv-3868', 'x']]) expect(odd(id, x)).toBe(1);
 });

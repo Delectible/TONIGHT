@@ -6,11 +6,11 @@ import {coupleBatch, couplePool, loosen, soloBatch, soloPool, type Batch, type P
 import {regions} from './data/make';
 import {plain, search, type Role} from './core/search';
 import {merge, pack, unpack} from './core/carry';
-import {advance, next, place} from './core/series';
-import {entry, load, loadSession, offer, save, saveSession, tonight, type Saved, type Session} from './core/store';
-import {AGES, ageOk, defaultPrefs, type Entry, type Prefs, type Status, type Title} from './core/types';
+import {advance, next, place, start as begin} from './core/series';
+import {askAbout, entry, heart, known, load, loadSession, nightOf, offer, save, saveSession, tonight, type Opened, type Saved, type Session} from './core/store';
+import {AGES, FAVORITES, GENRES, ageOk, defaultPrefs, type Entry, type Known, type Prefs, type Status, type Title} from './core/types';
 import {Poster} from './Poster';
-import {Answers, Choice, Country, Marks, Meta, Questions, Where, go, kind, type Light, type MarkProps} from './bits';
+import {Answers, Choice, Country, Heart, Hearts, Marks, Meta, Questions, Where, go, kind, type Light, type MarkProps} from './bits';
 import {Duo, How, HOSTED, Join, myRoom} from './Duo';
 import {Logo} from './logos';
 import {Icon, Mark, type IconName} from './icons';
@@ -21,7 +21,7 @@ const bringLink = (s: Saved) => (HOSTED && !MOVED ? location.origin + location.p
 
 const route = () => { const [path, q = ''] = location.hash.replace(/^#\/?/, '').split('?'); return {path, query: new URLSearchParams(q).get('q') ?? ''}; };
 /** How deep a page is, so the next one slides in from the right side. */
-const depth = (path: string) => !path ? 0 : ['search', 'library', 'services'].indexOf(path) + 1 || (path.endsWith('picks') ? 7 : path === 'together/partner' || path === 'duo' ? 6 : path === 'together/how' || path.startsWith('join') ? 4 : 5);
+const depth = (path: string) => !path ? 0 : ['search', 'library', 'services'].indexOf(path) + 1 || (path.endsWith('picks') ? 7 : path === 'favorites' || path === 'together/partner' || path === 'duo' ? 6 : path === 'together/how' || path.startsWith('join') ? 4 : 5);
 
 export function App() {
   const [at, setAt] = useState(route);
@@ -40,7 +40,7 @@ export function App() {
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } scrollTo(0, 0); document.querySelector<HTMLElement>('main h1, main h2')?.focus({preventScroll: true}); }, [at.path]);
 
   // Services from another country are kept for when you're back, but don't count here.
-  const {library, country} = saved, {titles} = region(country), services = useMemo(() => servicesIn(country).filter(s => saved.services.includes(s)), [country, saved.services]);
+  const {library, loves, country} = saved, {titles} = region(country), services = useMemo(() => servicesIn(country).filter(s => saved.services.includes(s)), [country, saved.services]);
   const move = (c: Code) => { setSaved(s => ({...s, country: c})); if (session) setSession({...session, shown: [], now: [], turns: false}); };
   // With a place in the series: move there. Without: the same mark again takes it away.
   const mark: MarkProps['mark'] = (t, status, at) => setSaved(s => {
@@ -48,15 +48,24 @@ export function App() {
     if (at && was) lib[t.id] = {...was, status, at: Date.now(), ...(was.season && (was.status === 'saved' || was.status === 'skip') ? {} : at)};
     else if (was?.status === status) delete lib[t.id];
     else if (was) lib[t.id] = {...was, status, at: Date.now()};
-    else if ('genres' in t) lib[t.id] = {...entry(t, status), ...at};
-    return {...s, library: lib};
+    else if ('name' in t) lib[t.id] = {...entry(t, status), ...at};
+    const loves = {...s.loves}; if (lib[t.id]?.status === 'skip') delete loves[t.id];
+    return {...s, library: lib, loves};
   });
+  const love = (t: Known & {id: string}) => setSaved(s => heart(s, t)), opened = (t: Title) => setSaved(s => ({...s, opened: {...known(t), id: t.id, night: nightOf()}}));
+  const loved = useMemo(() => titles.filter(t => loves[t.id]), [titles, loves]);
+  /** An evening later: how was it? A series counts as started, not as seen. */
+  const how = (o: Opened, was: 'loved' | 'fine' | 'no') => {
+    if (was !== 'no') { if (o.type === 'TV') { const t = region(country).byId.get(o.id); mark(o, 'watching', advance(t, begin(t ?? {})).at); } else mark(o, 'watched'); }
+    if (was === 'loved') love(o);
+    setSaved(({opened: _, ...s}) => s);
+  };
   const toggle = (name: string) => setSaved(s => ({...s, services: s.services.includes(name) ? s.services.filter(x => x !== name) : [...s.services, name]}));
 
   // The age limit takes titles out before anything else is decided. Titles from earlier evenings go last.
   const pool = useMemo(() => titles.filter(t => ageOk(t, saved.age)), [titles, saved.age]);
   const old = useMemo(() => new Set(Object.keys(tonight(saved.offered).before)), [saved.offered]);
-  const batchFor = (s: Session): Batch => s.mode === 'solo' ? soloBatch(pool, services, library, s.a, s.shown, old) : coupleBatch(pool, services, library, s.a, s.b, s.shown, old, s.turns);
+  const batchFor = (s: Session): Batch => s.mode === 'solo' ? soloBatch(pool, services, library, s.a, s.shown, old, loved) : coupleBatch(pool, services, library, s.a, s.b, s.shown, old, s.turns, loved);
   const start = (mode: Session['mode']) => { setSession({mode, a: defaultPrefs(), b: defaultPrefs(), shown: [], now: []}); go(services.length ? (mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : 'services'); };
   const deal = (s: Session) => { const now = batchFor(s).picks.map(({title, ...p}) => ({...p, id: title.id}));
     setSession({...s, now}); setSaved(x => ({...x, offered: offer(x.offered, now.map(p => p.id))})); go(s.mode === 'solo' ? 'me/picks' : 'together/picks'); scrollTo(0, 0); };
@@ -64,12 +73,13 @@ export function App() {
 
   const shine: Light = (p, i) => { setLit(p); setSpot(i); };
   // What this phone adds to a room: never offer these, offer these last, stay below this rating.
-  const bring = () => ({age: saved.age, out: Object.entries(library).filter(([, e]) => e.status !== 'saved').map(([id]) => id), old: [...old]});
+  const bring = () => ({age: saved.age, out: [...Object.entries(library).filter(([, e]) => e.status !== 'saved').map(([id]) => id), ...Object.keys(loves).filter(id => !library[id])], old: [...old]});
 
   let page: ComponentChildren;
   const {path} = at;
   if (path === 'services') page = <Services country={country} move={move} on={services} toggle={toggle} age={saved.age} setAge={age => setSaved(s => ({...s, age}))} next={session && !session.now.length ? () => go(session.mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : undefined} />;
   else if (path === 'library') page = <LibraryPage services={services} library={library} mark={mark} link={bringLink(saved)} />;
+  else if (path === 'favorites') page = <Favorites pool={pool} library={library} use={() => { setSession(session?.mode === 'solo' ? {...session, a: {...session.a, mood: FAVORITES}, shown: [], now: []} : {mode: 'solo', a: {...defaultPrefs(), mood: FAVORITES}, b: defaultPrefs(), shown: [], now: []}); go(services.length ? 'me' : 'services'); }} />;
   else if (path.startsWith('bring/')) page = <Bring text={path.slice(6)} take={b => setSaved(s => merge(s, b))} />;
   else if (path === 'search') page = <SearchPage titles={titles} query={at.query} services={services} library={library} mark={mark} />;
   else if (session && path === 'me') page = <Questions key="me" title="What’s the vibe?" sub="Picks stick to your answers. Skip what you don’t mind." prefs={session.a} set={p => setPrefs('a', p)} button="Find my picks" next={() => deal({...session, shown: [], turns: false})} />;
@@ -78,8 +88,8 @@ export function App() {
   else if (path === 'duo') page = <Duo light={shine} spot={spot} library={library} mark={mark} offered={ids => setSaved(x => ({...x, offered: offer(x.offered, ids)}))} />;
   else if (session && path === 'together') page = <Questions key="a" couple title="You first. What’s the mood?" sub="Answer for yourself, then hand over. You don’t have to agree." prefs={session.a} set={p => setPrefs('a', p)} button="Next: hand over" next={() => go('together/partner')} />;
   else if (session && path === 'together/partner') page = <Questions key="b" couple title="Now your partner." sub="Pass the device over. What are they in the mood for?" prefs={session.b} set={p => setPrefs('b', p)} button="Find our match" next={() => deal({...session, shown: [], turns: false})} />;
-  else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results pool={pool} age={saved.age} light={shine} spot={spot} session={session} services={services} library={library} mark={mark} batchFor={batchFor} deal={deal} />;
-  else page = <Home pool={pool} light={shine} services={services} start={start} library={library} mark={mark} moved={MOVED ? (services.length || Object.keys(library).length ? bringLink(saved) : HOME) : ''} />;
+  else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results pool={pool} loved={loved} age={saved.age} light={shine} spot={spot} session={session} services={services} library={library} mark={mark} batchFor={batchFor} deal={deal} />;
+  else page = <Home pool={pool} light={shine} services={services} start={start} library={library} mark={mark} ask={askAbout(saved)} how={how} moved={MOVED ? (services.length || Object.keys({...library, ...loves}).length ? bringLink(saved) : HOME) : ''} />;
 
   const TABS: [string, string, IconName][] = [['', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['services', 'Services', 'services']];
   const tab = TABS.findIndex(([p]) => p === path), glowing = !path || path.endsWith('picks') || path === 'duo';
@@ -88,9 +98,9 @@ export function App() {
     <header class="top"><a class="wordmark" href="#/" aria-label="TONIGHT, home"><Mark />Tonight</a></header>
     <nav class="tabs" aria-label="Main" style={{'--tab': Math.max(tab, 0)}} data-on={tab >= 0 || undefined}>{TABS.map(([p, name, icon]) => <a key={p} href={'#/' + p} aria-current={p === path ? 'page' : undefined}><Icon name={icon} />{name}</a>)}</nav>
     {!stored && <p class="note" role="alert">This browser isn’t letting TONIGHT save, so your library will be gone when you close it. Private browsing does this.</p>}
-    <main key={path} class={side.current}><Country.Provider value={country}>{page}</Country.Provider></main>
+    <main key={path} class={side.current}><Country.Provider value={country}><Hearts.Provider value={{loves, love, opened}}>{page}</Hearts.Provider></Country.Provider></main>
     <footer>Where to watch in {COUNTRIES[country].the}: checked {CHECKED}, from <a href={`https://www.justwatch.com/${COUNTRIES[country].watch}`} target="_blank" rel="noopener noreferrer">JustWatch</a> through TMDB. Things move, so check before you settle in.<br />
-      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.14, a prototype</footer>
+      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.15, a prototype</footer>
   </div>;
 }
 
@@ -108,11 +118,13 @@ function hero(pool: Title[], services: string[]) {
   const day = Math.floor(Date.now() / 86_400_000);
   return mine.length < 3 ? [] : [0, 1, 2].map(i => mine[(day * 7 + i * Math.floor(mine.length / 3)) % mine.length]);
 }
-function Home({pool, services, start, light, moved, library, mark}: {pool: Title[]; services: string[]; start: (m: Session['mode']) => void; light: Light; moved: string} & MarkProps) {
+function Home({pool, services, start, light, moved, library, mark, ask, how}: {ask: Opened | null; how: (o: Opened, was: 'loved' | 'fine' | 'no') => void; pool: Title[]; services: string[]; start: (m: Session['mode']) => void; light: Light; moved: string} & MarkProps) {
   const three = useMemo(() => hero(pool, services), [pool, services]);
   useEffect(() => light(three.map(t => t.poster), 1), [three]);
   const going = watching(library).filter(([id, e]) => next(byId.get(id), e)).slice(0, 3);
-  return <>{moved && <p class="note moved">TONIGHT has a new address: tonight.dingodigital.app. This one still works for now, but keeps its own library. <a href={moved}>{moved === HOME ? 'Go to the new one' : 'Take your library there'}</a></p>}<div class="hero"><div><h1 tabIndex={-1}>Less scrolling. More watching.</h1>
+  return <>{moved && <p class="note moved">TONIGHT has a new address: tonight.dingodigital.app. This one still works for now, but keeps its own library. <a href={moved}>{moved === HOME ? 'Go to the new one' : 'Take your library there'}</a></p>}{ask && <section class="going how"><h3>How was it?</h3><div class="show" data-title={ask.id}><Poster title={ask} /><div><b>You opened {ask.name}.</b>
+      <div class="row"><button class="chip" onClick={() => how(ask, 'loved')}><Icon name="heart" />Loved it</button><button class="chip" onClick={() => how(ask, 'fine')}>It was fine</button><button class="chip" onClick={() => how(ask, 'no')}>Didn’t watch</button></div></div></div></section>}
+    <div class="hero"><div><h1 tabIndex={-1}>Less scrolling. More watching.</h1>
       <p class="lead">Three good picks from the services you already pay for.</p></div>
       <div class="fan" aria-hidden="true">{three.map((t, i) => <div key={t.id} style={{'--i': i - 1}}><Poster title={t} eager /></div>)}</div></div>
     <div class="modes">
@@ -152,11 +164,11 @@ function Card({pick, services, place, spot, ...m}: {pick: Pick; services: string
   const t = pick.title, st = m.library[t.id]?.status;
   return <article class={'card' + (pick.shared ? ' shared' : '')} data-title={t.id} data-status={st} style={{'--i': place}} onMouseEnter={spot} onFocusCapture={spot}>
     <div class="deal"><Poster title={t} eager />{st && <span key={st} class={'flag ' + st} aria-hidden="true"><Icon name={st} />{(st === 'watched' || st === 'skip') && FLAG[st]}</span>}</div>
-    <div class="head"><p class="label">{pick.label}</p><h3>{t.name}</h3><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div>
+    <div class="head"><p class="label">{pick.label}</p><div class="name"><h3>{t.name}</h3><Heart t={t} /></div><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div>
     {pick.reason && <p class="why">{pick.reason}</p>}<p class="about">{t.about}</p><Where title={t} services={services} /><Marks title={t} {...m} /></article>;
 }
 
-function Results({pool, age, light, spot, session, services, library, mark, batchFor, deal}: {pool: Title[]; age: number; light: Light; spot: number; session: Session; services: string[]; batchFor: (s: Session) => Batch; deal: (s: Session) => void} & MarkProps) {
+function Results({pool, loved, age, light, spot, session, services, library, mark, batchFor, deal}: {pool: Title[]; loved: Title[]; age: number; light: Light; spot: number; session: Session; services: string[]; batchFor: (s: Session) => Batch; deal: (s: Session) => void} & MarkProps) {
   const {byId} = region(useContext(Country));
   const couple = session.mode === 'couple', {a, b, shown, now} = session;
   // Dealt once and then held still: saving, turning down or reloading doesn't reshuffle the cards.
@@ -166,8 +178,8 @@ function Results({pool, age, light, spot, session, services, library, mark, batc
   // On a phone the card in front lights the room.
   const slid = () => { const el = row.current; if (!el) return; const w = el.scrollWidth - el.clientWidth; if (w > 0 && picks.length) { const i = Math.round(el.scrollLeft / w * (picks.length - 1)); if (i !== spot) light(posters, i); } };
   const after: Session = {...session, shown: [...shown, ...now.map(p => p.id)]};
-  const {left, split} = useMemo(() => { const n = batchFor(after); return {left: n.picks.length + n.left, split: session.turns ? 0 : n.split ?? 0}; }, [session, services, library, pool]);
-  const count = (c: Partial<Prefs>) => { const pa = {...a, ...c}, pb = {...b, ...c}; if (!couple) return soloPool(pool, services, library, pa).length; const p = couplePool(pool, services, library, pa, pb); return p.both.length; };
+  const {left, split} = useMemo(() => { const n = batchFor(after); return {left: n.picks.length + n.left, split: session.turns ? 0 : n.split ?? 0}; }, [session, services, library, pool, loved]);
+  const count = (c: Partial<Prefs>) => { const pa = {...a, ...c}, pb = {...b, ...c}; if (!couple) return soloPool(pool, services, library, pa, undefined, loved).length; const p = couplePool(pool, services, library, pa, pb, undefined, loved); return p.both.length; };
   const again = (c: Partial<Session>) => deal({...session, shown: [], now: [], turns: false, ...c}), only = picks.every(p => !p.shared);
   return <div class={'results' + (couple ? ' blush' : '')}>
     <h2 tabIndex={-1}>{!picks.length ? couple ? 'Nothing fits you both.' : 'Nothing fits those answers.' : couple ? 'Tonight, together.' : picks.length === 3 ? 'Your three picks.' : picks.length === 1 ? 'One title fits.' : 'Two titles fit.'}</h2>
@@ -196,24 +208,43 @@ function Going({id, e, mark, services, full}: {id: string; e: Entry; mark: MarkP
       <button class="plain" onClick={() => mark({id}, 'watching')}>Remove</button></div>}</div>;
 }
 function Bring({text, take}: {text: string; take: (b: NonNullable<ReturnType<typeof unpack>>) => void}) {
-  const b = useMemo(() => unpack(text, byId), [text]), n = b ? Object.keys(b.library).length : 0;
+  const b = useMemo(() => unpack(text, byId), [text]), n = b ? Object.keys({...b.library, ...b.loves}).length : 0;
   if (!b) return <><h2 tabIndex={-1}>This link isn’t whole.</h2><p class="sub">Part of it is missing. Copy it again from the library it came from.</p></>;
   return <><h2 tabIndex={-1}>Bring your library here?</h2><p class="sub">{n === 1 ? 'One title' : `${n} titles`}{b.services.length > 0 && `, and your services: ${b.services.join(', ')}`}. What’s already in this browser stays.</p>
     {b.unknown > 0 && <p class="hint">{b.unknown === 1 ? 'One title isn’t' : `${b.unknown} titles aren’t`} in this version’s list and can’t come along.</p>}
     <button class="primary wide" onClick={() => { take(b); location.replace('#/library'); }}>Bring it here</button></>;
 }
+/** Well-known titles of every kind, movies and series in turns, never two of the same series. */
+function famous(pool: Title[]) {
+  const by = [...pool].sort((a, b) => b.votes - a.votes), out: Title[] = [], taken = new Set<string>();
+  for (let round = 0; round < 5; round++) GENRES.forEach((g, i) => {
+    const t = by.find(t => t.genres.includes(g) && t.type === ((round + i) % 2 ? 'TV' : 'Movie') && t.score >= 7 && !taken.has(first2(t.name))); if (t) { out.push(t); taken.add(first2(t.name)); }
+  });
+  return out;
+}
+const first2 = (n: string) => n.toLowerCase().replace(/^the /, '').split(/[:–]/)[0].split(' ').slice(0, 2).join(' ');
+/** A quick start: tap the ones you love. */
+function Favorites({pool, library, use}: {pool: Title[]; library: MarkProps['library']; use: () => void}) {
+  const {loves, love} = useContext(Hearts), n = Object.keys(loves).length, all = useMemo(() => famous(pool.filter(t => library[t.id]?.status !== 'skip')), [pool]), [shown, setShown] = useState(24);
+  return <><h2 tabIndex={-1}>What do you love?</h2><p class="sub">Tap a few, and Just Me finds more like them. Something else? <a href="#/search">Search for it</a> and tap its heart.</p>
+    <div class="grid love">{all.slice(0, shown).map(t => <button key={t.id} class="fave" data-title={t.id} aria-pressed={!!loves[t.id]} aria-label={t.name} onClick={() => love(t)}><Poster title={t} /><span class="heart"><Icon name="heart" /></span><b>{t.name}</b></button>)}</div>
+    {shown < all.length && <button class="quiet flat" onClick={() => setShown(shown + 24)}>Show more</button>}
+    <div class="dock"><button class="primary wide" disabled={!n} onClick={use}>{n ? `Find more like ${n === 1 ? 'it' : 'these'}` : 'Tap at least one'}</button></div></>;
+}
 function LibraryPage({library, mark, services, link}: MarkProps & {services: string[]; link: string}) {
-  const [sent, setSent] = useState(''), going = watching(library);
+  const [sent, setSent] = useState(''), going = watching(library), {loves} = useContext(Hearts), hearts = Object.entries(loves).sort((x, y) => y[1].at - x[1].at);
   const copy = async () => { try { await navigator.clipboard.writeText(link); setSent('Link copied. Open it on the other device.'); } catch { setSent('Couldn’t copy. Hold this link instead:'); } };
   const list = (s: Status) => Object.entries(library).filter(([, e]) => e.status === s).sort((x, y) => y[1].at - x[1].at);
   const section = (s: Status, name: string, empty: string) => <section class="shelf" data-shelf={s}><h3>{name}</h3>{list(s).length
-    ? <div class="grid">{list(s).map(([id, e]) => <div key={id} class="item" data-title={id}><a href={'#/search?q=' + encodeURIComponent(e.name)}><Poster title={byId.get(id) ?? e} /></a><b>{e.name}</b><span class="meta">{e.year} {kind(e)}</span>
+    ? <div class="grid">{list(s).map(([id, e]) => <div key={id} class="item" data-title={id}><a href={'#/search?q=' + encodeURIComponent(e.name)}><Poster title={byId.get(id) ?? e} /></a><Heart t={{...e, id}} /><b>{e.name}</b><span class="meta">{e.year} {kind(e)}</span>
       <div class="marks">{s === 'saved' && <button onClick={() => mark({id}, 'watched')}>Watched</button>}<button onClick={() => mark({id}, s)}>Remove</button></div></div>)}</div>
     : <p class="hint">{empty}</p>}</section>;
-  return <><h2 tabIndex={-1}>Your library</h2><p class="sub">Kept in this browser. Opening a title never marks it watched; you do that. What you save and turn down nudges Just Me towards your taste.</p>
+  return <><h2 tabIndex={-1}>Your library</h2><p class="sub">Kept in this browser. Opening a title never marks it watched; you do that. What you love, save and turn down nudges Just Me towards your taste.</p>
+    <section class="shelf" data-shelf="favorites"><h3>Favorites</h3>{hearts.length ? <><div class="grid">{hearts.map(([id, e]) => <div key={id} class="item" data-title={id}><a href={'#/search?q=' + encodeURIComponent(e.name)}><Poster title={byId.get(id) ?? e} /></a><Heart t={{...e, id}} /><b>{e.name}</b><span class="meta">{e.year} {kind(e)}</span></div>)}</div><p class="hint more"><a href="#/favorites">Add more favorites</a></p></>
+      : <p class="hint">Tap the heart on anything you love, and Just Me can find more like it. <a href="#/favorites">Pick a few now</a></p>}</section>
     {going.length > 0 && <section class="shelf" data-shelf="watching"><h3>Watching</h3><div class="shows">{going.map(([id, e]) => <Going key={id} id={id} e={e} mark={mark} services={services} full />)}</div></section>}
     {section('saved', 'Watchlist', 'Tap Save on a title and it waits here.')}{section('watched', 'Watched', 'Titles you mark as watched won’t be picked again.')}{section('skip', 'Not for me', 'Titles you turn down won’t be picked again.')}
-    {Object.keys(library).length > 0 && <section class="shelf"><h3>On another device</h3><p class="hint">The link holds a copy of this library. Anyone you give it to can see it.</p><div class="row"><button class="quiet flat" onClick={copy}>Copy the link</button><span role="status" class="hint">{sent}{sent.endsWith(':') && <> <a href={link}>your library</a></>}</span></div></section>}</>;
+    {Object.keys({...library, ...loves}).length > 0 && <section class="shelf"><h3>On another device</h3><p class="hint">The link holds a copy of this library. Anyone you give it to can see it.</p><div class="row"><button class="quiet flat" onClick={copy}>Copy the link</button><span role="status" class="hint">{sent}{sent.endsWith(':') && <> <a href={link}>your library</a></>}</span></div></section>}</>;
 }
 
 const DID: Record<Role, string> = {actor: 'Actor', director: 'Director', producer: 'Producer'};
@@ -237,7 +268,7 @@ function useFurther(query: string, titles: Title[]): {state: string; titles: Tit
 }
 function SearchPage({titles, query, services, ...m}: {titles: Title[]; query: string; services: string[]} & MarkProps) {
   const r = useMemo(() => search(titles, query, GROUPS), [titles, query]), [all, setAll] = useState(''), further = useFurther(query, titles);
-  const row = (t: Title, roles?: Role[]) => <article key={t.id} class="result" data-title={t.id}><Poster title={t} /><div><h3>{t.name}</h3><Meta t={t} />{roles && <p class="role">{roles.map(x => DID[x]).join(', ')}</p>}
+  const row = (t: Title, roles?: Role[]) => <article key={t.id} class="result" data-title={t.id}><Poster title={t} /><div><div class="name"><h3>{t.name}</h3><Heart t={t} /></div><Meta t={t} />{roles && <p class="role">{roles.map(x => DID[x]).join(', ')}</p>}
     {!roles && <p class="meta">{t.directors.length > 0 && <>Directed by {t.directors.slice(0, 2).join(', ')}. </>}With {t.actors.slice(0, 3).join(', ')}.</p>}<Where title={t} services={services} /><Marks title={t} {...m} /></div></article>;
   const shownIds = new Set([...(r.group?.titles ?? []), ...r.titles].map(t => t.id)), beyond = further.titles.filter(t => !shownIds.has(t.id));
   const none = query && further.state !== 'busy' && !beyond.length && !r.group && !r.titles.length && !r.people.length, find = (q: string) => '#/search?q=' + encodeURIComponent(q), shown = all === query ? 200 : 12;

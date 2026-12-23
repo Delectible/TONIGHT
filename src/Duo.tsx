@@ -6,7 +6,7 @@ import type {Brings, View, Vote} from './core/room';
 import {defaultPrefs, type Title} from './core/types';
 import {Icon} from './icons';
 import {Poster} from './Poster';
-import {Asked, Country, Marks, Meta, Questions, Where, go, type Light, type MarkProps} from './bits';
+import {Asked, Country, Heart, Marks, Meta, Questions, Where, go, type Light, type MarkProps} from './bits';
 
 /** Two phones need the server; the downloaded file has none. */
 export const HOSTED = location.protocol.startsWith('http');
@@ -118,7 +118,7 @@ export function Duo({light, spot, library, mark, offered}: {light: Light; spot: 
 
   if (won) { const kind = (v.result as {kind: string}).kind; return <div class="blush won"><div class="prize" key={won.id}><Poster title={won} eager /></div>
     <div class="tell"><h2 tabIndex={-1}>{kind === 'yes' ? 'You both said yes.' : kind === 'close' ? 'One yes, one maybe.' : 'Two maybes.'}</h2><p class="sub">{kind === 'yes' ? 'That’s tonight sorted.' : kind === 'close' ? 'No shared yes, so this is the closest you got.' : 'Nobody said no to this one.'}</p>
-      <h3>{won.name}</h3><Meta t={won} /><p class="about">{won.about}</p><Country.Provider value={v.country}><Where title={won} services={v.services} shared /></Country.Provider><Marks title={won} library={library} mark={mark} />{note}<h4>Not feeling it after all?</h4>{onward(false)}</div></div>; }
+      <div class="name"><h3>{won.name}</h3><Heart t={won} /></div><Meta t={won} /><p class="about">{won.about}</p><Country.Provider value={v.country}><Where title={won} services={v.services} shared /></Country.Provider><Marks title={won} library={library} mark={mark} />{note}<h4>Not feeling it after all?</h4>{onward(false)}</div></div>; }
 
   if (!picks.length || v.result) return <div class="blush"><h2 tabIndex={-1}>{picks.length ? 'No match in these three.' : 'Nothing fits you both.'}</h2>
     <p class="sub">{turns ? `${picks.length ? 'That’s everything that fits you both. ' : ''}${v.split} ${picks.length ? 'more ' : ''}${v.split === 1 ? 'title fits' : 'titles fit'} one of you: take turns, or change your answers.` : !picks.length || !v.left ? 'That’s everything that fits your answers. One of you could change theirs.' : 'Each of them got a no from someone. Try the next three.'}</p>{note}{onward(true)}</div>;

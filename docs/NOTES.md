@@ -114,10 +114,29 @@ episode. A series you're in the middle of isn't offered as a new pick.
 ## Taste
 `taste.ts`, Just Me only: on one phone Together would lean to its owner, and on
 two phones the library would have to leave the device.
-- Saved and watching count 1, watched 0.5, not for me -1; nothing below three
+- A heart counts 2, saved and watching 1, watched 0.5, not for me -1; nothing below three
   titles. Genres count against how common they are. At most 12 points for
   genres and 8 for people; answers are never overridden.
 - The card gives a reason only when it's true (tests check every title).
+
+## Favorites (`like.ts`, `story.json`)
+A heart is apart from the library (`loves` in storage): a favorite can be saved,
+watched or neither. It isn't offered again unless it's on the watchlist, alone or
+Together. A heart and Not for me exclude each other; the last tap counts.
+- **Like my favorites** takes the place of a mood, in Just Me only: in Together the
+  cards would show the other person what you love. The other answers stay rules;
+  it changes the order and adds the reason.
+- **Matching:** story words in common (rare ones count more), makers and leads, a
+  little for genre and years. A genre alone is never a reason. Three picks come
+  from three favorites where possible; sequels wait. When nothing close is left
+  the card says it's simply a good pick.
+- **Story words** are TMDB's keywords, reduced to about 250 of our own in
+  `story.json` (ours, then theirs). Theirs hold moods and grim things that don't
+  belong on a card. Titles keep the numbers: only add at the end, then refresh the
+  list. A title from beyond the list can have a heart, but nothing is matched to it.
+- **How was it?** Opening a service link keeps that one title with the evening.
+  Another evening, up to a week later, Home asks once. A series then counts as
+  started at episode 1. Nothing is marked before an answer.
 
 ## Taking a library along
 `carry.ts`: `#/bring/<library>`; what's after # never reaches a server. Links

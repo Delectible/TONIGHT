@@ -1,5 +1,7 @@
 // Turns TMDB's answer about one title into ours. Used by the list builder (scripts/) and by the server for titles outside the list (site/).
 import SERVICES from './services.json' with {type: 'json'};
+import STORY from './story.json' with {type: 'json'};
+const WORD=new Map(Object.values(STORY).flatMap((l,i)=>l.map(w=>[w,i])));
 export {SERVICES};
 export const COUNTRIES=['US','AU','GB','CA','NZ','IE'],uniq=a=>[...new Set(a)];
 /** Everything about a title in one question. */
@@ -36,9 +38,10 @@ export function toTitle(k,d,{shopNo,seed:s,maze:m,pages,trailer,nicknames=[],loo
   const by=re=>uniq(crew.filter(c=>c.jobs.some(j=>re.test(j))).map(c=>c.name));
   const cert=tv?d.content_ratings?.results?.find(r=>r.iso_3166_1==='US')?.rating:d.release_dates?.results?.find(r=>r.iso_3166_1==='US')?.release_dates.map(r=>r.certification).find(Boolean);
   const L={...pages};try{const h=HOST[new URL(m.officialSite).host];if(h&&new URL(m.officialSite).pathname.length>3)L[h]??=m.officialSite}catch{}
+  const words=uniq((tv?d.keywords.results:d.keywords.keywords).flatMap(w=>WORD.get(w.name)??[]));
   const latin=x=>x&&/^[\u0000-\u024f\u2010-\u2026]+$/.test(x),flat=x=>x.toLowerCase().replace(/[^a-z0-9]/g,''),alt=d.alternative_titles?.titles||d.alternative_titles?.results||[];
   const seen=new Set([flat(name)]),aka=[...(nicknames),d.original_title||d.original_name,...alt.filter(a=>COUNTRIES.includes(a.iso_3166_1)).map(a=>a.title)].filter(x=>latin(x)&&x.length<60&&!seen.has(flat(x))&&seen.add(flat(x))).slice(0,(nicknames).length+4);
   return {id:`tmdb-${tv?'tv':'movie'}-${d.id}`,...(s?{legacyId:s.legacyId}:{}),name,type:tv?'TV':'Movie',year,genres,moods:uniq([...(s?s.moods.filter(m=>m!=='Funny'||genres.includes('Comedy')):[]),...moodsFor(genres)]),minutes,
-    about:d.overview.length>230?d.overview.slice(0,230).replace(/\s+\S*$/,'')+'…':d.overview,...(seasons.length?{seasons,...(/^(Ended|Canceled)$/.test(d.status)?{ended:true}:{})}:{}),...(trailer?{trailer}:{}),cert:cert||'',score:+d.vote_average.toFixed(1),votes:d.vote_count,poster:d.poster_path,...(m?.image?{posterAlt:m.image.medium}:{}),
+    about:d.overview.length>230?d.overview.slice(0,230).replace(/\s+\S*$/,'')+'…':d.overview,...(seasons.length?{seasons,...(/^(Ended|Canceled)$/.test(d.status)?{ended:true}:{})}:{}),...(trailer?{trailer}:{}),...(words.length?{words}:{}),cert:cert||'',score:+d.vote_average.toFixed(1),votes:d.vote_count,poster:d.poster_path,...(m?.image?{posterAlt:m.image.medium}:{}),
     on,...(Object.keys(L).length?{pages:L}:{}),...(aka.length?{aka}:{}),
     actors:uniq((tv?d.aggregate_credits?.cast||[]:d.credits.cast).map(c=>c.name)).slice(0,10),directors:by(/^(Co-)?Director$/).slice(0,8),producers:uniq([...(d.created_by||[]).map(c=>c.name),...by(/^(Executive |Co-)?Producer$/)]).slice(0,5)}}

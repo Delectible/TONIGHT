@@ -1,28 +1,35 @@
 // Pieces more than one page uses.
-import {createContext} from 'preact';
+import {createContext, type ComponentChildren} from 'preact';
 import {useContext, useLayoutEffect, useRef, useState} from 'preact/hooks';
 import {elsewhere} from './data';
 import {COUNTRIES, findOn, isFree, type Code} from './core/where';
 import type {load} from './core/store';
 import {short, start, type At} from './core/series';
-import {GENRES, MOODS, MOST_GENRES, type Prefs, type Status, type Title} from './core/types';
+import {FAVORITES, GENRES, MOODS, MOST_GENRES, type Known, type Loves, type Prefs, type Status, type Title} from './core/types';
 import {Icon, type IconName} from './icons';
 import {Logo} from './logos';
 
 /** The country everything on screen is about. */
 export const Country = createContext<Code>('US');
+/** The hearts, for every page that shows a title; and what was opened on a service, to ask about it another evening. */
+export const Hearts = createContext<{loves: Loves; love: (t: Known & {id: string}) => void; opened: (t: Title) => void}>({loves: {}, love: () => {}, opened: () => {}});
+export function Heart({t}: {t: Known & {id: string}}) {
+  const {loves, love} = useContext(Hearts);
+  return <button type="button" class="heart" aria-pressed={!!loves[t.id]} aria-label={`Love ${t.name}`} title={loves[t.id] ? 'A favorite' : 'Love it'} onClick={() => love(t)}><Icon name="heart" /></button>;
+}
 export const go = (path: string) => { location.hash = '#/' + path; };
 export const time = (m: number) => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
 export const kind = (t: {type: string}) => t.type === 'TV' ? 'series' : 'movie';
 export type Light = (posters: string[], spot: number) => void;
-export function Choice<T extends string | number>({label, options, value, set, icons, slide, even}: {even?: boolean; label: string; options: [T, string][]; value: T; set: (v: T) => void; icons?: boolean; slide?: boolean}) {
+export function Choice<T extends string | number>({label, options, value, set, icons, slide, even, extra}: {extra?: ComponentChildren; even?: boolean; label: string; options: [T, string][]; value: T; set: (v: T) => void; icons?: boolean; slide?: boolean}) {
   return <fieldset><legend>{label}</legend><div class={slide ? 'slide' : even ? 'chips even' : 'chips'} style={slide ? {'--n': options.length, '--at': options.findIndex(([v]) => v === value)} : undefined}>
-    {options.map(([v, l]) => <button key={v} type="button" class="chip" aria-pressed={v === value} onClick={() => set(v)}>{icons && v !== 'Any' && <Icon name={v as IconName} />}{l}</button>)}</div></fieldset>;
+    {options.map(([v, l]) => <button key={v} type="button" class="chip" aria-pressed={v === value} onClick={() => set(v)}>{icons && v !== 'Any' && <Icon name={v as IconName} />}{l}</button>)}{extra}</div></fieldset>;
 }
 const KINDS: [Prefs['type'], string][] = [['Either', 'Either'], ['Movie', 'Movie'], ['TV', 'Series']];
 const TIMES: [number, string][] = [[30, '30 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours']];
-type Part = {prefs: Prefs; set: (p: Prefs) => void};
-const Mood = ({prefs, set}: Part) => <Choice icons even label="Mood" options={[['Any', 'Any mood'], ...MOODS.map((m): [string, string] => [m, m])]} value={prefs.mood} set={mood => set({...prefs, mood})} />;
+type Part = {prefs: Prefs; set: (p: Prefs) => void; /** Just Me: favorites can take the place of a mood. In Together they'd tell the other person what you love. */ solo?: boolean};
+const Mood = ({prefs, set, solo}: Part) => { const n = Object.keys(useContext(Hearts).loves).length, on = prefs.mood === FAVORITES; return <Choice icons even label="Mood" options={[['Any', 'Any mood'], ...MOODS.map((m): [string, string] => [m, m])]} value={prefs.mood} set={mood => set({...prefs, mood})}
+  extra={solo && <><button type="button" class="chip likes" aria-pressed={on} onClick={() => n ? set({...prefs, mood: FAVORITES}) : go('favorites')}><Icon name="heart" />Like my favorites</button>{on && <a class="based" href="#/favorites">{n === 1 ? 'Based on 1 favorite' : `Based on ${n} favorites`}. Add more</a>}</>} />; };
 /** Up to two, and both must fit. A third takes the place of the first. */
 const Genre = ({prefs, set}: Part) => <fieldset aria-label="Genre"><legend>Genre <small>{prefs.genres.length === MOST_GENRES ? 'Both must fit' : 'Up to two, or none for any'}</small></legend><div class="chips even">
   {GENRES.map(g => { const on = prefs.genres.includes(g); return <button key={g} type="button" class="chip" aria-pressed={on} onClick={() => set({...prefs, genres: on ? prefs.genres.filter(x => x !== g) : [...prefs.genres, g].slice(-MOST_GENRES)})}>{g}</button>; })}</div></fieldset>;
@@ -32,14 +39,14 @@ const Time = ({prefs, set}: Part) => <Choice slide label="Time, for the movie or
 /** What someone asked for, in their own words. Tap one to change it. */
 const PARTS = {mood: Mood, genres: Genre, type: Kinds, limit: Time};
 export function Asked({name, prefs, tap, on, brief}: {brief?: boolean; name?: string; prefs: Prefs; tap: (part: keyof typeof PARTS) => void; on?: string}) {
-  const says: [keyof typeof PARTS, string, boolean][] = [['mood', prefs.mood === 'Any' ? 'Any mood' : prefs.mood, prefs.mood !== 'Any'], ['genres', prefs.genres.join(' and ') || 'Any genre', prefs.genres.length > 0],
+  const says: [keyof typeof PARTS, string, boolean][] = [['mood', prefs.mood === 'Any' ? 'Any mood' : prefs.mood === FAVORITES ? 'Like my favorites' : prefs.mood, prefs.mood !== 'Any'], ['genres', prefs.genres.join(' and ') || 'Any genre', prefs.genres.length > 0],
     ['type', {Either: 'Movies and series', Movie: 'Movies', TV: 'Series'}[prefs.type], prefs.type !== 'Either'], ['limit', prefs.limit === 180 ? 'Up to 3 hours' : 'Up to ' + time(prefs.limit), prefs.limit < 180]];
   if (brief && !says.some(s => s[2])) return null;
   return <div class="asked" role="group" aria-label={name ? `${name} asked for` : 'You asked for'}>{name && <b>{name}</b>}{says.filter(s => !brief || s[2]).map(([k, l, chosen]) => <button key={k} class={chosen ? 'chosen' : ''} aria-expanded={on === undefined ? undefined : on === k} onClick={() => tap(k)}>{k === 'mood' && chosen && <Icon name={prefs.mood as IconName} />}{l}</button>)}</div>;
 }
 export function Answers({name, prefs, set}: {name?: string} & Part) {
   const [on, setOn] = useState<keyof typeof PARTS | ''>(''), Part = on && PARTS[on];
-  return <><Asked name={name} prefs={prefs} on={on} tap={k => setOn(on === k ? '' : k)} />{Part && <div class="change"><Part prefs={prefs} set={set} /><button class="plain" onClick={() => setOn('')}>Done</button></div>}</>;
+  return <><Asked name={name} prefs={prefs} on={on} tap={k => setOn(on === k ? '' : k)} />{Part && <div class="change"><Part prefs={prefs} set={set} solo={!name} /><button class="plain" onClick={() => setOn('')}>Done</button></div>}</>;
 }
 
 /** Nothing is asked of YouTube before a tap. The downloaded file can't play it inside, so there it's a link. */
@@ -59,11 +66,11 @@ function Screen({t, url, close}: {t: Title; url: string; close: () => void}) {
 }
 export function Questions({couple, title, sub, prefs, set, button, busy, next}: {busy?: boolean; couple?: boolean; title: string; sub: string; prefs: Prefs; set: (p: Prefs) => void; button: string; next: () => void}) {
   return <div class={'questions' + (couple ? ' blush' : '')}><h2 tabIndex={-1}>{title}</h2><p class="sub">{sub}</p>
-    {[Mood, Genre, Kinds, Time].map((Part, i) => <Part key={i} prefs={prefs} set={set} />)}
+    {[Mood, Genre, Kinds, Time].map((Part, i) => <Part key={i} prefs={prefs} set={set} solo={!couple} />)}
     <div class="dock"><button class="primary wide" disabled={busy} onClick={next}>{button}</button></div></div>;
 }
 
-export type MarkProps = {library: ReturnType<typeof load>['library']; mark: (t: Title | {id: string}, s: Status, at?: At) => void};
+export type MarkProps = {library: ReturnType<typeof load>['library']; mark: (t: (Known & {id: string}) | {id: string}, s: Status, at?: At) => void};
 export function Marks({title, library, mark}: {title: Title} & MarkProps) {
   const e = library[title.id], st = e?.status, tv = title.type === 'TV';
   return <div class={'marks' + (tv ? ' four' : '')}>{([['saved', 'Save', 'Saved'], ...(tv ? [['watching', 'Watching', '']] as const : []), ['watched', 'Watched', 'Watched'], ['skip', 'Not for me', 'Not for me']] as const).map(([s, off, on]) =>
@@ -72,11 +79,11 @@ export function Marks({title, library, mark}: {title: Title} & MarkProps) {
 }
 const listed = (l: string[]) => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
 export function Where({title: t, services, shared}: {title: Title; services: string[]; shared?: boolean}) {
-  const c = useContext(Country), {the} = COUNTRIES[c];
+  const {opened} = useContext(Hearts), c = useContext(Country), {the} = COUNTRIES[c];
   const mine = t.subs.filter(s => services.includes(s)), rest = t.subs.filter(s => !services.includes(s)), paid = rest.filter(s => !isFree(s)), free = rest.filter(isFree);
   const shops = ([['Free', t.free], ['Rent', t.rent], ['Buy', t.buy]] as [string, string[]][]).filter(([, l]) => l.length), others = t.subs.length ? [] : elsewhere(t, c).map(k => COUNTRIES[k].the);
   const service = (s: string) => { const page = t.links[s], find = page ? undefined : findOn(s, t.name, c); return page || find
-    ? <a key={s} class="watch" href={page ?? find} target="_blank" rel="noopener noreferrer" aria-label={page ? `Open ${t.name} on ${s}` : `Look for ${t.name} on ${s}`}><Logo name={s} /><span><Icon name={page ? 'play' : 'search'} />{page ? 'Open' : 'Find'}</span></a> : <Logo key={s} name={s} />; };
+    ? <a key={s} class="watch" href={page ?? find} target="_blank" rel="noopener noreferrer" onClick={() => opened(t)} aria-label={page ? `Open ${t.name} on ${s}` : `Look for ${t.name} on ${s}`}><Logo name={s} /><span><Icon name={page ? 'play' : 'search'} />{page ? 'Open' : 'Find'}</span></a> : <Logo key={s} name={s} />; };
   const row = (title: string, l: string[]) => l.length > 0 && <div><h4>{title}</h4><div class="logos">{l.map(service)}</div></div>;
   return <div class="where"><Trailer t={t} />
     {row(shared ? 'Included tonight with' : mine.every(isFree) ? 'Free on your services' : 'Included with your services', mine)}

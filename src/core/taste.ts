@@ -7,11 +7,11 @@ const DID: Partial<Record<Status, string>> = {saved: 'which you saved', watching
 export interface Taste { nudge: (t: Title) => number; why: (t: Title, asked: string[]) => string }
 const clamp = (n: number, m: number) => Math.max(-m, Math.min(m, n));
 /** The names that make a title what it is: who made it, and the leads. */
-const makers = (t: Title) => t.type === 'TV' ? t.producers.slice(0, 2) : t.directors.slice(0, 2);
-const people = (t: Title) => [...new Set([...makers(t), ...t.actors.slice(0, 4)])];
+export const makers = (t: Title) => t.type === 'TV' ? t.producers.slice(0, 2) : t.directors.slice(0, 2);
+export const people = (t: Title) => [...new Set([...makers(t), ...t.actors.slice(0, 4)])];
 
-export function taste(titles: Title[], lib: Library): Taste | null {
-  const marked = titles.filter(t => lib[t.id] && lib[t.id].status in WEIGHT), w = (t: Title) => WEIGHT[lib[t.id].status];
+export function taste(titles: Title[], lib: Library, loved: Title[] = []): Taste | null {
+  const hearts = new Set(loved.map(t => t.id)), marked = [...loved, ...titles.filter(t => !hearts.has(t.id) && lib[t.id] && lib[t.id].status in WEIGHT)], w = (t: Title) => hearts.has(t.id) ? 2 : WEIGHT[lib[t.id].status];
   if (marked.length < 3) return null; // too little to go on
   const sum = marked.reduce((n, t) => n + Math.abs(w(t)), 5), genres = new Map<string, number>(), often = new Map<string, number>();
   for (const g of new Set(marked.flatMap(t => t.genres))) {
@@ -29,7 +29,7 @@ export function taste(titles: Title[], lib: Library): Taste | null {
     why: (t, asked) => {
       for (const p of people(t)) if (pull(p, t) > 0) {
         const from = others(p, t).find(x => w(x) > 0)!;
-        return `${makers(t).includes(p) ? (t.type === 'TV' ? 'From' : 'By') : 'With'} ${p}, as in ${from.name}, ${DID[lib[from.id].status]}.`;
+        return `${makers(t).includes(p) ? (t.type === 'TV' ? 'From' : 'By') : 'With'} ${p}, as in ${from.name}, ${hearts.has(from.id) ? 'which you love' : DID[lib[from.id].status]}.`;
       }
       const g = t.genres.filter(g => !asked.includes(g) && (genres.get(g) ?? 0) >= 0.15 && often.get(g)! >= 3).sort((a, b) => genres.get(b)! - genres.get(a)!)[0];
       return g ? `You often go for ${g}.` : '';

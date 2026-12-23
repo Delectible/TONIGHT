@@ -118,3 +118,13 @@ main.fwd{animation:from-right .32s var(--out)}main.bwd{animation:from-left .32s 
 .logo-tile.named{display:inline-flex;align-items:center;gap:7px;padding:4px 8px 4px 5px;color:#1b1130;font-weight:700;font-size:12.5px;line-height:1.05;text-align:left;width:auto;min-width:86px;max-width:128px}.logo-tile.named img{width:28px;height:28px;border-radius:7px;flex:none}
 .service .logo-tile.named{width:100%;max-width:none;font-size:15px;justify-content:center}.group small,.sets small{color:var(--haze);font-size:15px;font-weight:600;font-family:inherit;margin-left:10px}.sets small{margin-left:0}.sets{margin:22px 0}.sets a.chip{text-decoration:none}
 .loading{padding:40vh 24px 0;text-align:center;color:var(--haze);font-size:17px}
+
+/* Favorites */
+.how{background:var(--velvet);border-radius:14px;padding:14px 16px 16px;margin:0 0 24px;max-width:640px}.how h3{font-size:26px;margin-bottom:10px}.how .chip{background:var(--lift);padding:10px 12px}.how .row{gap:8px;margin-top:10px}
+.name{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.name h3{min-width:0}
+.heart{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-8px -6px 0 0;border-radius:50%;color:var(--haze);transition:transform .25s var(--spring),color .2s}.heart .icon{width:25px;height:25px}.heart:hover{color:var(--screen)}.heart:active{transform:scale(.8)}
+.heart[aria-pressed=true],[aria-pressed=true]>.heart{color:var(--blush)}.heart[aria-pressed=true] .icon,[aria-pressed=true]>.heart .icon{fill:currentColor;animation:beat .35s var(--spring)}@keyframes beat{from{transform:scale(.5)}}
+.item{position:relative}.item>.heart,.fave>.heart{position:absolute;top:6px;right:6px;margin:0;background:#1b1130d9}.item>.heart:not([aria-pressed=true]),.fave:not([aria-pressed=true])>.heart{color:var(--screen)}
+.fave{position:relative;display:block;text-align:left;transition:transform .25s var(--spring)}.fave:active{transform:scale(.95)}.fave b{display:block;margin-top:9px;font-weight:600;line-height:1.25}.fave[aria-pressed=true] .poster{box-shadow:0 0 0 3px var(--night),0 0 0 6px var(--blush)}
+.love{margin-bottom:26px}.more{margin-top:18px}.chip.likes{grid-column:1/-1}.even .likes .icon{display:block}.based{grid-column:1/-1;color:var(--haze);font-size:15px;padding:6px 2px}
+@media(max-width:480px){.love{grid-template-columns:repeat(3,1fr);gap:18px 12px}.love b{font-size:14px}}
