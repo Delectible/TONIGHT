@@ -1,5 +1,4 @@
-export const SERVICES = ['Netflix', 'Hulu', 'Disney+', 'Prime Video', 'Apple TV', 'HBO Max', 'Peacock', 'Paramount+'] as const;
-export type Service = (typeof SERVICES)[number];
+export {SERVICES} from './where';
 export const MOODS = ['Funny', 'Relaxed', 'Suspenseful', 'Exciting', 'Clever'] as const;
 export type Mood = (typeof MOODS)[number];
 /** Most asked for first, so the big ones are on the screen without scrolling. */
@@ -15,12 +14,16 @@ export interface Title {
   /** On YouTube, checked to play on other pages. */
   trailer?: string;
   score: number; votes: number; poster: string; posterAlt?: string;
-  /** Included with a subscription in the US, on the catalog's `checked` date. */
+  /** Other names it goes by. */
+  aka?: string[];
+  /** In one country, on the catalog's `checked` date: on which services, and where else it's free, to rent or to buy. */
   subs: string[]; free: string[]; rent: string[]; buy: string[];
   /** This title's own page on a service, where one is known. */
   links: Record<string, string>;
   actors: string[]; directors: string[]; producers: string[];
 }
+/** Something people search for that isn't one title: a film series, a studio, a set of our own. */
+export interface Group { name: string; aka: string[]; byVotes: boolean; ids: string[] }
 /** Highest age rating to offer. Unrated titles (undefined) are left out as soon as a limit is set. */
 export const AGES: [number, string][] = [[3, 'No limit'], [2, 'PG-13 and TV-14'], [1, 'PG and TV-PG'], [0, 'G, TV-G and TV-Y7']];
 const AGE: Record<string, number> = {G: 0, 'TV-G': 0, 'TV-Y': 0, 'TV-Y7': 0, PG: 1, 'TV-PG': 1, 'PG-13': 2, 'TV-14': 2, R: 3, 'TV-MA': 3, 'NC-17': 3};

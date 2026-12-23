@@ -4,5 +4,6 @@ import {viteSingleFile} from 'vite-plugin-singlefile';
 export default defineConfig({
   plugins: [viteSingleFile()],
   oxc: {jsx: {runtime: 'automatic', importSource: 'preact'}},
-  test: {include: ['tests/unit/**/*.test.ts']},
+  // Some tests go through the whole list hundreds of times.
+  test: {testTimeout: 20_000, include: ['tests/unit/**/*.test.ts']},
 });

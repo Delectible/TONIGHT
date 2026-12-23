@@ -59,13 +59,13 @@ describe('your taste', () => {
 
 describe('taking a library along', () => {
   const none = {night: 0, tonight: [], before: {}}, good = named('The Good Place'), dune = TITLES.find(t => t.type === 'Movie')!;
-  const s: Saved = {services: ['Netflix', 'Hulu'], age: 2, offered: none, library: {[good.id]: {...entry(good, 'watching'), season: 2, episode: 5}, ...lib({[dune.id]: 'saved'})}};
+  const s: Saved = {country: 'US', services: ['Netflix', 'Hulu'], age: 2, offered: none, library: {[good.id]: {...entry(good, 'watching'), season: 2, episode: 5}, ...lib({[dune.id]: 'saved'})}};
   it('comes out as it went in', () => {
     const b = unpack(pack(s), byId)!; expect(pack(s)).toMatch(/^[\w-]+$/);
     expect(b.services).toEqual(s.services); expect(b.age).toBe(2); expect(b.library[good.id]).toMatchObject({status: 'watching', season: 2, episode: 5, name: 'The Good Place'}); expect(b.library[dune.id].status).toBe('saved');
   });
   it('the later mark wins, nothing here is lost', () => {
-    const here: Saved = {services: ['Peacock'], age: 3, offered: none, library: {[dune.id]: {...entry(dune, 'watched'), at: Date.now() + 5000}}}, m = merge(here, unpack(pack(s), byId)!);
+    const here: Saved = {country: 'US', services: ['Peacock'], age: 3, offered: none, library: {[dune.id]: {...entry(dune, 'watched'), at: Date.now() + 5000}}}, m = merge(here, unpack(pack(s), byId)!);
     expect(m.library[dune.id].status).toBe('watched'); expect(Object.keys(m.library)).toHaveLength(2); expect(m.services).toEqual(['Netflix', 'Hulu', 'Peacock']); expect(m.age).toBe(2);
   });
   it('trusts nothing in a link', () => {

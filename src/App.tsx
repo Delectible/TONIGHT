@@ -1,14 +1,15 @@
-import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'preact/hooks';
+import {useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'preact/hooks';
 import type {ComponentChildren} from 'preact';
-import {CHECKED, TITLES, byId} from './data';
+import {CHECKED, GROUPS, TITLES, byId, region} from './data';
+import {CODES, COUNTRIES, freeHow, isFree, servicesIn, type Code} from './core/where';
 import {coupleBatch, couplePool, loosen, soloBatch, soloPool, type Batch, type Pick} from './core/engine';
 import {search, type Role} from './core/search';
 import {merge, pack, unpack} from './core/carry';
 import {advance, next, place} from './core/series';
 import {entry, load, loadSession, offer, save, saveSession, tonight, type Saved, type Session} from './core/store';
-import {AGES, SERVICES, ageOk, defaultPrefs, type Entry, type Prefs, type Status, type Title} from './core/types';
+import {AGES, ageOk, defaultPrefs, type Entry, type Prefs, type Status, type Title} from './core/types';
 import {Poster} from './Poster';
-import {Answers, Choice, Marks, Meta, Questions, Where, go, kind, type Light, type MarkProps} from './bits';
+import {Answers, Choice, Country, Marks, Meta, Questions, Where, go, kind, type Light, type MarkProps} from './bits';
 import {Duo, How, HOSTED, Join, myRoom} from './Duo';
 import {Logo} from './logos';
 import {Icon, Mark, type IconName} from './icons';
@@ -37,7 +38,9 @@ export function App() {
   // In the same step as the new page, so it can't pull the cursor out of a box someone already started typing in.
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } scrollTo(0, 0); document.querySelector<HTMLElement>('main h1, main h2')?.focus({preventScroll: true}); }, [at.path]);
 
-  const {services, library} = saved;
+  // Services from another country are kept for when you're back, but don't count here.
+  const {library, country} = saved, {titles} = region(country), services = useMemo(() => servicesIn(country).filter(s => saved.services.includes(s)), [country, saved.services]);
+  const move = (c: Code) => { setSaved(s => ({...s, country: c})); if (session) setSession({...session, shown: [], now: [], turns: false}); };
   // With a place in the series: move there. Without: the same mark again takes it away.
   const mark: MarkProps['mark'] = (t, status, at) => setSaved(s => {
     const lib = {...s.library}, was = lib[t.id];
@@ -50,7 +53,7 @@ export function App() {
   const toggle = (name: string) => setSaved(s => ({...s, services: s.services.includes(name) ? s.services.filter(x => x !== name) : [...s.services, name]}));
 
   // The age limit takes titles out before anything else is decided. Titles from earlier evenings go last.
-  const pool = useMemo(() => TITLES.filter(t => ageOk(t, saved.age)), [saved.age]);
+  const pool = useMemo(() => titles.filter(t => ageOk(t, saved.age)), [titles, saved.age]);
   const old = useMemo(() => new Set(Object.keys(tonight(saved.offered).before)), [saved.offered]);
   const batchFor = (s: Session): Batch => s.mode === 'solo' ? soloBatch(pool, services, library, s.a, s.shown, old) : coupleBatch(pool, services, library, s.a, s.b, s.shown, old, s.turns);
   const start = (mode: Session['mode']) => { setSession({mode, a: defaultPrefs(), b: defaultPrefs(), shown: [], now: []}); go(services.length ? (mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : 'services'); };
@@ -64,12 +67,12 @@ export function App() {
 
   let page: ComponentChildren;
   const {path} = at;
-  if (path === 'services') page = <Services on={services} toggle={toggle} age={saved.age} setAge={age => setSaved(s => ({...s, age}))} next={session && !session.now.length ? () => go(session.mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : undefined} />;
+  if (path === 'services') page = <Services country={country} move={move} on={services} toggle={toggle} age={saved.age} setAge={age => setSaved(s => ({...s, age}))} next={session && !session.now.length ? () => go(session.mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : undefined} />;
   else if (path === 'library') page = <LibraryPage services={services} library={library} mark={mark} link={bringLink(saved)} />;
   else if (path.startsWith('bring/')) page = <Bring text={path.slice(6)} take={b => setSaved(s => merge(s, b))} />;
-  else if (path === 'search') page = <SearchPage query={at.query} services={services} library={library} mark={mark} />;
+  else if (path === 'search') page = <SearchPage titles={titles} query={at.query} services={services} library={library} mark={mark} />;
   else if (session && path === 'me') page = <Questions key="me" title="What’s the vibe?" sub="Picks stick to your answers. Skip what you don’t mind." prefs={session.a} set={p => setPrefs('a', p)} button="Find my picks" next={() => deal({...session, shown: [], turns: false})} />;
-  else if (session && path === 'together/how') page = <How bring={bring} services={services} />;
+  else if (session && path === 'together/how') page = <How bring={bring} services={services} country={country} />;
   else if (path.startsWith('join/')) page = <Join code={path.slice(5)} bring={bring} />;
   else if (path === 'duo') page = <Duo light={shine} spot={spot} library={library} mark={mark} offered={ids => setSaved(x => ({...x, offered: offer(x.offered, ids)}))} />;
   else if (session && path === 'together') page = <Questions key="a" couple title="You first. What’s the mood?" sub="Answer for yourself, then hand over. You don’t have to agree." prefs={session.a} set={p => setPrefs('a', p)} button="Next: hand over" next={() => go('together/partner')} />;
@@ -84,9 +87,9 @@ export function App() {
     <header class="top"><a class="wordmark" href="#/" aria-label="TONIGHT, home"><Mark />Tonight</a></header>
     <nav class="tabs" aria-label="Main" style={{'--tab': Math.max(tab, 0)}} data-on={tab >= 0 || undefined}>{TABS.map(([p, name, icon]) => <a key={p} href={'#/' + p} aria-current={p === path ? 'page' : undefined}><Icon name={icon} />{name}</a>)}</nav>
     {!stored && <p class="note" role="alert">This browser isn’t letting TONIGHT save, so your library will be gone when you close it. Private browsing does this.</p>}
-    <main key={path} class={side.current}>{page}</main>
-    <footer>Where to watch: US, checked {CHECKED}, from <a href="https://www.justwatch.com/us" target="_blank" rel="noopener noreferrer">JustWatch</a> through TMDB. Things move, so check before you settle in.<br />
-      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.12, a prototype</footer>
+    <main key={path} class={side.current}><Country.Provider value={country}>{page}</Country.Provider></main>
+    <footer>Where to watch in {COUNTRIES[country].the}: checked {CHECKED}, from <a href={`https://www.justwatch.com/${COUNTRIES[country].watch}`} target="_blank" rel="noopener noreferrer">JustWatch</a> through TMDB. Things move, so check before you settle in.<br />
+      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.13, a prototype</footer>
   </div>;
 }
 
@@ -94,7 +97,7 @@ function SearchBox({query = ''}: {query?: string}) {
   // Read from the box itself, so Enter right after typing or pasting searches for what's there.
   const box = useRef<HTMLInputElement>(null);
   return <form class="search" role="search" onSubmit={e => { e.preventDefault(); const text = box.current!.value.trim(); if (text) go('search?q=' + encodeURIComponent(text)); }}>
-    <input type="search" ref={box} defaultValue={query} aria-label="Search titles and people" placeholder="Title, actor, director or producer" />
+    <input type="search" ref={box} defaultValue={query} aria-label="Search titles and people" placeholder="Title, person, studio or series" />
     <button class="go" aria-label="Go"><Icon name="search" /></button></form>;
 }
 
@@ -117,14 +120,15 @@ function Home({pool, services, start, light, moved, library, mark}: {pool: Title
     {myRoom() && <a class="resume" href="#/duo"><Icon name="two" />You’re picking together on two phones. <b>Go back to it</b></a>}
     {going.length > 0 && <section class="going"><h3>Carry on</h3>{going.map(([id, e]) => <Going key={id} id={id} e={e} mark={mark} services={services} />)}</section>}
     <SearchBox />
-    <section class="have"><h3>Your services</h3>{services.length
+    <section class="have"><h3>Your services in {COUNTRIES[useContext(Country)].the}</h3>{services.length
       ? <div class="logos">{services.map(s => <Logo key={s} name={s} />)}<a href="#/services">Change</a></div>
       : <p class="hint">None chosen yet. <a href="#/services">Choose your services</a></p>}</section></>;
 }
 
-function Services({on, toggle, age, setAge, next}: {on: string[]; toggle: (s: string) => void; age: number; setAge: (n: number) => void; next?: () => void}) {
-  return <><h2 tabIndex={-1}>Which services do you have?</h2><p class="sub">Picks only come from these, and only titles included with the subscription. Never rentals.</p>
-    <div class="service-grid">{SERVICES.map(s => <button key={s} class="service" aria-pressed={on.includes(s)} aria-label={s} data-service={s} onClick={() => toggle(s)}><Logo name={s} /><span class="tick">{on.includes(s) ? <><Icon name="watched" />Have it</> : 'Add'}</span></button>)}</div>
+function Services({country, move, on, toggle, age, setAge, next}: {country: Code; move: (c: Code) => void; on: string[]; toggle: (s: string) => void; age: number; setAge: (n: number) => void; next?: () => void}) {
+  return <><h2 tabIndex={-1}>Which services do you have?</h2><p class="sub">Picks only come from these, never rentals.</p>
+    <label class="country">Watching in <select value={country} onChange={e => move(e.currentTarget.value as Code)}>{CODES.map(c => <option key={c} value={c}>{COUNTRIES[c].name}</option>)}</select></label>
+    {[false, true].map(free => <section key={String(free)} class="shelf"><h3>{free ? 'Free to watch' : 'Subscriptions'}</h3><div class="service-grid">{servicesIn(country).filter(s => isFree(s) === free).map(s => <button key={s} class="service" aria-pressed={on.includes(s)} aria-label={s} data-service={s} onClick={() => toggle(s)}><Logo name={s} /><span class="tick">{on.includes(s) ? <><Icon name="watched" />Have it</> : free ? freeHow(s) : 'Add'}</span></button>)}</div></section>)}
     <Choice label="Highest age rating" options={AGES} value={age} set={setAge} />
     <p class="hint under-choice">{age < 3 ? 'Picks stay at or below this, for everyone. Titles without a US rating are left out. Search still finds everything.' : 'Set a limit when kids are watching along.'}</p>
     {next ? <button class="primary wide" disabled={!on.length} onClick={next}>{on.length ? 'Continue' : 'Choose at least one'}</button> : <p class="hint">Saved as you tap.</p>}
@@ -152,6 +156,7 @@ function Card({pick, services, place, spot, ...m}: {pick: Pick; services: string
 }
 
 function Results({pool, age, light, spot, session, services, library, mark, batchFor, deal}: {pool: Title[]; age: number; light: Light; spot: number; session: Session; services: string[]; batchFor: (s: Session) => Batch; deal: (s: Session) => void} & MarkProps) {
+  const {byId} = region(useContext(Country));
   const couple = session.mode === 'couple', {a, b, shown, now} = session;
   // Dealt once and then held still: saving, turning down or reloading doesn't reshuffle the cards.
   const picks = now.flatMap(({id, ...p}): Pick[] => { const title = byId.get(id); return title ? [{...p, title}] : []; });
@@ -178,7 +183,7 @@ function Results({pool, age, light, spot, session, services, library, mark, batc
 const watching = (l: MarkProps['library']) => Object.entries(l).filter(([, e]) => e.status === 'watching').sort((x, y) => y[1].at - x[1].at);
 /** One series you're in: what's next, one tap to move on, and a way to say you're somewhere else. */
 function Going({id, e, mark, services, full}: {id: string; e: Entry; mark: MarkProps['mark']; services: string[]; full?: boolean}) {
-  const t = byId.get(id), n = next(t, e), seasons = t?.seasons, open = t && t.subs.find(s => services.includes(s) && t.links[s]);
+  const t = region(useContext(Country)).byId.get(id), n = next(t, e), seasons = t?.seasons, open = t && t.subs.find(s => services.includes(s) && t.links[s]);
   const on = () => { const {at, finished} = advance(t, e); mark({id}, finished ? 'watched' : 'watching', at); };
   const last = n && t?.ended && advance(t, e).finished;
   return <div class="show" data-title={id}><a href={'#/search?q=' + encodeURIComponent(e.name)} aria-label={e.name}><Poster title={t ?? e} /></a><div>
@@ -211,14 +216,17 @@ function LibraryPage({library, mark, services, link}: MarkProps & {services: str
 }
 
 const DID: Record<Role, string> = {actor: 'Actor', director: 'Director', producer: 'Producer'};
-function SearchPage({query, services, ...m}: {query: string; services: string[]} & MarkProps) {
-  const r = useMemo(() => search(TITLES, query), [query]);
+function SearchPage({titles, query, services, ...m}: {titles: Title[]; query: string; services: string[]} & MarkProps) {
+  const r = useMemo(() => search(titles, query, GROUPS), [titles, query]), [all, setAll] = useState('');
   const row = (t: Title, roles?: Role[]) => <article key={t.id} class="result" data-title={t.id}><Poster title={t} /><div><h3>{t.name}</h3><Meta t={t} />{roles && <p class="role">{roles.map(x => DID[x]).join(', ')}</p>}
     {!roles && <p class="meta">{t.directors.length > 0 && <>Directed by {t.directors.slice(0, 2).join(', ')}. </>}With {t.actors.slice(0, 3).join(', ')}.</p>}<Where title={t} services={services} /><Marks title={t} {...m} /></div></article>;
-  const none = query && !r.titles.length && !r.people.length;
+  const none = query && !r.group && !r.titles.length && !r.people.length, find = (q: string) => '#/search?q=' + encodeURIComponent(q), shown = all === query ? 200 : 12;
   return <><h2 tabIndex={-1}>Search</h2><SearchBox key={query} query={query} />
-    {!query && <p class="hint">Try a title, or a person: <a href="#/search?q=Knives%20Out">Knives Out</a>, <a href="#/search?q=Zendaya">Zendaya</a>, <a href="#/search?q=director%3A%20Christopher%20Nolan">director: Christopher Nolan</a>.</p>}
-    {none && <p class="note" role="status">Nothing for “{query}” in the {TITLES.length.toLocaleString('en-US')} titles this version knows. That doesn’t mean it isn’t streaming somewhere.</p>}
+    {!query && <p class="hint">Try a title, a person, a studio or a series: <a href={find('Knives Out')}>Knives Out</a>, <a href={find('Zendaya')}>Zendaya</a>, <a href={find('Studio Ghibli')}>Studio Ghibli</a>, <a href={find('Star Wars Original Trilogy')}>Star Wars Original Trilogy</a>.</p>}
+    {none && <p class="note" role="status">Nothing for “{query}” in the {titles.length.toLocaleString('en-US')} titles this version knows. That doesn’t mean it isn’t streaming somewhere. <a href={'https://www.themoviedb.org/search?query=' + encodeURIComponent(query)} target="_blank" rel="noopener noreferrer">Look on TMDB</a></p>}
+    {r.meant && <p class="hint" role="status">Nothing for “{query}”, so this is for “{r.meant}”.</p>}
+    {r.group && <section data-group={r.group.name}><h3 class="group">{r.group.name}<small>{r.group.titles.length} titles</small></h3>{r.group.titles.slice(0, shown).map(t => row(t))}{r.group.titles.length > shown && <button class="quiet" onClick={() => setAll(query)}>Show all {r.group.titles.length}</button>}</section>}
+    {r.more.length > 0 && <section class="sets" aria-label="Series and studios"><h3>{r.group ? 'See also' : 'Series and studios'}</h3><div class="chips">{r.more.map(g => <a key={g.name} class="chip" href={find(g.name)}>{g.name}<small>{g.titles.length}</small></a>)}</div></section>}
     {r.titles.length > 0 && <section><h3 class="group">Titles</h3>{r.titles.map(t => row(t))}</section>}
     {r.people.map(p => <section key={p.name} data-person={p.name}><h3 class="group">{p.name}</h3>{p.credits.slice(0, 12).map(c => row(c.title, c.roles))}</section>)}</>;
 }

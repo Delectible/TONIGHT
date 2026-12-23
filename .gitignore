@@ -4,3 +4,4 @@ data/cache
 test-results
 shots
 .wrangler
+site/list.json

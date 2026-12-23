@@ -1,8 +1,7 @@
 // Together on two phones: two separate browsers against the hosted version and its real server code.
 import {expect, test, type Browser, type BrowserContext, type Page} from '@playwright/test';
-import fs from 'node:fs';
+import {DATA, region} from './data';
 const SITE = process.env.LIVE ?? process.env.APP ?? 'http://localhost:8799/';
-const DATA = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')).titles as {id: string; name: string; genres: string[]; subs: string[]}[];
 const get = (id: string) => DATA.find(t => t.id === id)!;
 const shot = (page: Page, name: string) => page.screenshot({path: `shots/${test.info().project.name}-duo-${name}.png`});
 const ids = (p: Page) => p.locator('.card').evaluateAll(e => e.map(x => (x as HTMLElement).dataset.title!));
@@ -82,4 +81,12 @@ test('two phones: the server turns away strangers and nonsense', async ({request
   expect((await request.get(`${api}/aaaaaaaaaaaa`, {headers: key})).status()).toBe(404); expect((await post('/' + room.code + '/answer', {prefs: {mood: '<script>'}}, key)).status()).toBe(400);
   expect((await post('/' + room.code + '/run', {}, key)).status()).toBe(404); expect((await post('', {services: []})).status()).toBe(400);
   expect((await request.post(api, {data: 'services=x', headers: {'Content-Type': 'text/plain'}})).status()).toBe(415);
+});
+test('two phones: the room is about the country of who opened it, on both', async ({browser}) => {
+  const errors: string[] = [], a = await phone(browser, errors, {}, ['Stan', 'SBS On Demand']), b = await phone(browser, errors);
+  await a.goto(SITE + '#/services'); await a.getByLabel('Watching in').selectOption('AU'); await a.goto(SITE + '#/'); await a.getByRole('button', {name: /Together/}).click(); await a.getByRole('button', {name: /Two phones/}).click();
+  const link = await a.getByLabel('Link to join').inputValue(); await b.goto(link); await b.getByRole('button', {name: 'Join'}).click();
+  for (const p of [a, b]) await p.getByRole('button', {name: 'That’s my mood'}).click();
+  for (const p of [a, b]) { await expect(p.locator('.card')).toHaveCount(3); for (const c of await p.locator('.card').all()) { const id = (await c.getAttribute('data-title'))!; expect((await c.locator('[data-logo]').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.logo!))).sort()).toEqual([...region('AU').byId.get(id)!.subs].sort()); } }
+  expect(errors).toEqual([]);
 });

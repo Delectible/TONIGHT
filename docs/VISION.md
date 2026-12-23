@@ -15,7 +15,7 @@ minutes (a target to test, not a fact).
   the title's own page.
 
 Decided: three at a time, no feed. Dark, calm look with big 2:3 covers. Works
-on phone and computer, as a web app first. US first. Costs stay low until
+on phone and computer, as a web app first. Six countries since 0.13. Costs stay low until
 people show they come back.
 
 Not now: app-store apps, TV apps, a chatbot, groups of three or more, payments,

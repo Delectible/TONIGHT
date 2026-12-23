@@ -1,11 +1,12 @@
 // Together on two phones: the screens. The rules are in core/room.ts; the server (site/room.js) runs them.
 import {useEffect, useLayoutEffect, useRef, useState} from 'preact/hooks';
-import {byId} from './data';
+import {region} from './data';
+import {COUNTRIES, type Code} from './core/where';
 import type {Brings, View, Vote} from './core/room';
 import {defaultPrefs, type Title} from './core/types';
 import {Icon} from './icons';
 import {Poster} from './Poster';
-import {Asked, Marks, Meta, Questions, Where, go, type Light, type MarkProps} from './bits';
+import {Asked, Country, Marks, Meta, Questions, Where, go, type Light, type MarkProps} from './bits';
 
 /** Two phones need the server; the downloaded file has none. */
 export const HOSTED = location.protocol.startsWith('http');
@@ -36,10 +37,10 @@ function useTry() {
   return {busy, error, run: async (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); setError(''); try { await f(); } catch (e) { setError((e as Error).message); } setBusy(false); }};
 }
 
-export function How({bring, services}: {bring: () => Brings; services: string[]}) {
+export function How({bring, services, country}: {country: Code; bring: () => Brings; services: string[]}) {
   const {busy, error, run} = useTry();
-  return <div class="blush"><h2 tabIndex={-1}>How are you picking?</h2><p class="sub">Either way you each answer for yourself. You don’t have to agree.</p>
-    <div class="ways"><button class="way" disabled={busy} onClick={() => run(() => enter('', {...bring(), services}))}><Icon name="two" /><b>{busy ? 'Opening…' : 'Two phones'}</b><span>Send a link. Your answers and votes stay private, and a shared Yes wins.</span></button>
+  return <div class="blush"><h2 tabIndex={-1}>How are you picking?</h2><p class="sub">Either way you each answer for yourself. You don’t have to agree. Picks come from your services in {COUNTRIES[country].the}.</p>
+    <div class="ways"><button class="way" disabled={busy} onClick={() => run(() => enter('', {...bring(), services, country}))}><Icon name="two" /><b>{busy ? 'Opening…' : 'Two phones'}</b><span>Send a link. Your answers and votes stay private, and a shared Yes wins.</span></button>
       <button class="way" onClick={() => go('together')}><Icon name="one" /><b>One phone</b><span>Answer, then pass it over.</span></button></div>
     {error && <p class="note" role="alert">{error}</p>}</div>;
 }
@@ -89,7 +90,7 @@ export function Duo({light, spot, library, mark, offered}: {light: Light; spot: 
   }, [gone]);
   useEffect(() => { if (v?.ended) sit(null); }, [v?.ended]);
 
-  const picks = (v?.picks ?? []).flatMap(p => { const title = byId.get(p.id); return title ? [{...p, title}] : []; }), won = v?.result && 'id' in v.result ? byId.get(v.result.id) : undefined;
+  const {byId} = region(v?.country ?? 'US'), picks = (v?.picks ?? []).flatMap(p => { const title = byId.get(p.id); return title ? [{...p, title}] : []; }), won = v?.result && 'id' in v.result ? byId.get(v.result.id) : undefined;
   const posters = won ? [won.poster] : picks.map(p => p.title.poster), row = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { light(posters, 0); if (row.current) row.current.scrollLeft = 0; if (picks.length) offered(picks.map(p => p.id)); }, [v?.round, won?.id]);
   // A new step starts at the top, whichever phone caused it.
@@ -117,7 +118,7 @@ export function Duo({light, spot, library, mark, offered}: {light: Light; spot: 
 
   if (won) { const kind = (v.result as {kind: string}).kind; return <div class="blush won"><div class="prize" key={won.id}><Poster title={won} eager /></div>
     <div class="tell"><h2 tabIndex={-1}>{kind === 'yes' ? 'You both said yes.' : kind === 'close' ? 'One yes, one maybe.' : 'Two maybes.'}</h2><p class="sub">{kind === 'yes' ? 'That’s tonight sorted.' : kind === 'close' ? 'No shared yes, so this is the closest you got.' : 'Nobody said no to this one.'}</p>
-      <h3>{won.name}</h3><Meta t={won} /><p class="about">{won.about}</p><Where title={won} services={v.services} shared /><Marks title={won} library={library} mark={mark} />{note}<h4>Not feeling it after all?</h4>{onward(false)}</div></div>; }
+      <h3>{won.name}</h3><Meta t={won} /><p class="about">{won.about}</p><Country.Provider value={v.country}><Where title={won} services={v.services} shared /></Country.Provider><Marks title={won} library={library} mark={mark} />{note}<h4>Not feeling it after all?</h4>{onward(false)}</div></div>; }
 
   if (!picks.length || v.result) return <div class="blush"><h2 tabIndex={-1}>{picks.length ? 'No match in these three.' : 'Nothing fits you both.'}</h2>
     <p class="sub">{turns ? `${picks.length ? 'That’s everything that fits you both. ' : ''}${v.split} ${picks.length ? 'more ' : ''}${v.split === 1 ? 'title fits' : 'titles fit'} one of you: take turns, or change your answers.` : !picks.length || !v.left ? 'That’s everything that fits your answers. One of you could change theirs.' : 'Each of them got a no from someone. Try the next three.'}</p>{note}{onward(true)}</div>;
@@ -136,7 +137,7 @@ export function Duo({light, spot, library, mark, offered}: {light: Light; spot: 
       <div class="deal"><Poster title={t} eager />{x && <span key={x} class="flag watched" aria-hidden="true"><Icon name={x} />{NAME[x]}</span>}</div>
       <div class="votes" role="group" aria-label={`Your vote on ${t.name}`}>{(['no', 'maybe', 'yes'] as const).map(y => <button key={y} data-vote={y} aria-pressed={x === y} onClick={() => cast(t, i, y)}><Icon name={y} />{NAME[y]}</button>)}</div>
       <div class="head"><p class="label">{p.label}</p><h3>{t.name}</h3><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div>
-      <p class="why">{p.side === 'both' ? 'Fits everything you both asked for.' : p.side === 'me' ? 'Your turn: this one fits what you asked for.' : 'Their turn: this one fits what they asked for.'}</p><p class="about">{t.about}</p><Where title={t} services={v.services} shared /></article>; })}</div>
+      <p class="why">{p.side === 'both' ? 'Fits everything you both asked for.' : p.side === 'me' ? 'Your turn: this one fits what you asked for.' : 'Their turn: this one fits what they asked for.'}</p><p class="about">{t.about}</p><Country.Provider value={v.country}><Where title={t} services={v.services} shared /></Country.Provider></article>; })}</div>
     <div class="row last"><button class="quiet flat" onClick={() => setEditing(true)}>Change my answers</button>{out}</div></div>;
 }
 const NAME = {yes: 'Yes', maybe: 'Maybe', no: 'No'};

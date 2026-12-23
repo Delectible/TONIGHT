@@ -47,3 +47,8 @@
 26. [ ] A look that isn't cheesy, with a new name and a popcorn logo.
 27. [ ] One favorite each: Together from two titles they love.
 28. [ ] Same two again, without a new link.
+29. [~] 0.13.0, waits for a push. Six countries: services, links and picks follow
+   where you watch; not there means it says so, and where it is.
+30. [~] 0.13.0, waits for a push. Search finds studios, film series, sets like
+   "Star Wars Original Trilogy", nicknames and misspellings; 4,721 titles.
+31. [~] 0.13.0, waits for a push. 31 more services, 17 of them free to watch.

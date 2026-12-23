@@ -1,10 +1,20 @@
 # Notes
 
 ## Catalog
-`npm run catalog` asks TMDB what each of the eight services carries in the US
-(best known first, plus more of the thinner genres), adds the 116 titles of the
-old prototype (`data/seeds.json`), and reads each title by id. About 1,350
-titles, ~80 s; answers are kept in `data/cache` for a day.
+`npm run catalog` asks TMDB what each service (`src/core/services.json`) carries
+in six countries (US, AU, GB, CA, NZ, IE), adds what's best known anywhere, whole
+film series, a few studios and our own sets (`data/sets.json`), and reads each
+title by id. About 4,700 titles; 1 to 3 minutes, more when TVmaze is slow. Answers
+are kept in `data/cache` for a day.
+- **Countries.** `on` holds, per country, "subs|free elsewhere|rent|buy" as
+  numbers (services, shops). `src/data/make.ts` turns the list into one country's;
+  everything else just gets that list. A new country: `where.ts`, the services'
+  `in`, `COUNTRIES` in the script. Resolve ids with `region(country).byId`, never
+  the US `byId`, or a card shows American services.
+- Services are only ever added at the end: library links hold their numbers.
+- **Size.** The Worker may be 3 MB zipped and is 2.3; the page is 2 MB of that. So
+  the server gets a short list (`scripts/server-list.mjs`), and a phone that has the
+  page isn't sent it again (ETag). Much more needs a separate file or a server.
 - **It's a snapshot.** `checked` is shown in the footer. Refresh it before
   anyone relies on it. TMDB allows keeping its data for six months at most.
 - A service counts only through its own subscription. Add-on channels ("HBO Max
@@ -13,9 +23,21 @@ titles, ~80 s; answers are kept in `data/cache` for a day.
   so series also get TVmaze's genres.
 - Moods are derived from genres (`moodsFor`), plus hand-set ones on the old
   titles. They're a rough guess.
-- `links` are title pages from Wikidata ids and TVmaze. They're only kept when
-  the title is on that service now. They haven't all been opened. Prime Video,
-  Peacock and Paramount+ have few.
+- `pages` are title pages from Wikidata ids and TVmaze. Netflix, Disney+ and HBO Max
+  use one id everywhere; Apple TV gets the country in the address; Amazon's ids
+  are US only. They haven't all been opened.
+- **Find** instead of Open: the service's own search with the name filled in, only
+  where that was seen to work (2026-12-23). Not for Stan, BINGE, NOW, Channel 4,
+  Crave, Disney+ and others: no such page, or it can't be tested from here.
+- Age ratings are the US ones in every country.
+- The country is guessed from the clock, then the language. Anyone with services
+  from before 0.13 is in the US.
+
+## Search (`search.ts`)
+Titles by name, other names (TMDB, `data/nicknames.json`), initials (HIMYM) and
+numbers (Rocky 2). Groups: film series, studios with five titles or more, our sets.
+Asked for by its whole name a group opens; otherwise it's a button. Only when
+nothing matches: without "movies" at the end, then the nearest spelling, and says so.
 
 ## Covers
 `Poster.tsx` loads from TMDB's image server by the title's own poster path:
@@ -31,7 +53,8 @@ let the page read. 38 of 39 movies failed; all 77 series worked (TVmaze).
 Current wordmarks as on Wikimedia Commons, Dec 2026, unchanged, on white tiles:
 Netflix 2015 logo, Hulu logo (2018), Disney+ 2024, Prime Video logo (2024),
 Apple TV logo, HBO Max May 2025 (Horizontal), NBCUniversal Peacock Logo (2026),
-Paramount+ logo. They're trademarks: check each service's rules before going
+Paramount+ logo. The other services: their app icon from TMDB with the name beside
+it (`scripts/get-logos.mjs`). They're trademarks: check each service's rules before going
 public.
 
 ## Picking (`engine.ts`)

@@ -1,8 +1,10 @@
 // What this browser remembers. Carries over services and history from the v0.3 to v0.7 prototypes.
+import {guess, isCode, type Code} from './where';
 import {SERVICES, asPrefs, type Library, type Prefs, type Status, type Title} from './types';
 
 const KEY = 'tonight_v1', SESSION = 'tonight_session';
-export interface Saved { services: string[]; library: Library; age: number; offered: Offered }
+/** `services` holds every one ever chosen; what counts are the ones in `country`. */
+export interface Saved { country: Code; services: string[]; library: Library; age: number; offered: Offered }
 /** What was offered: tonight, and on the evenings before (title id to evening). */
 export interface Offered { night: number; tonight: string[]; before: Record<string, number> }
 /** A card as it was dealt. */
@@ -18,19 +20,20 @@ const local = () => localStorage, session = () => sessionStorage;
 const strings = (v: unknown): string[] => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
 export function load(titles: Title[]): Saved {
   const v = read(local, KEY);
-  if (v) return {services: strings(v.services).filter(s => (SERVICES as readonly string[]).includes(s)), library: v.library && typeof v.library === 'object' ? v.library : {},
+  // Before 0.13 everything was about the US.
+  if (v) return {country: isCode(v.country) ? v.country : strings(v.services).length ? 'US' : guess(), services: strings(v.services).filter(s => SERVICES.includes(s)), library: v.library && typeof v.library === 'object' ? v.library : {},
     age: [0, 1, 2].includes(v.age) ? v.age : 3, offered: v.offered && Array.isArray(v.offered.tonight) && v.offered.before ? v.offered : none()};
   return migrate(titles, read(local, 'tonight_v03_services') ?? read(local, 'tonight_v02_services'), read(local, 'tonight_v03_history') ?? read(local, 'tonight_v02_history'));
 }
 export function migrate(titles: Title[], oldServices: unknown, oldHistory: unknown): Saved {
   const renamed: Record<string, string> = {Max: 'HBO Max', 'Apple TV+': 'Apple TV'};
-  const services = strings(oldServices).map(s => renamed[s] ?? s).filter(s => (SERVICES as readonly string[]).includes(s));
+  const services = strings(oldServices).map(s => renamed[s] ?? s).filter(s => SERVICES.includes(s));
   const library: Library = {};
   for (const [id, status] of Object.entries((oldHistory ?? {}) as Record<string, unknown>)) {
     const t = titles.find(t => t.legacyId === id || t.id === id);
     if (t && (status === 'saved' || status === 'watched' || status === 'skip')) library[t.id] = entry(t, status);
   }
-  return {services, library, age: 3, offered: none()};
+  return {country: services.length ? 'US' : guess(), services, library, age: 3, offered: none()};
 }
 const none = (): Offered => ({night: 0, tonight: [], before: {}});
 /** An evening runs until 5 in the morning, local time. */

@@ -1,11 +1,16 @@
 // Pieces more than one page uses.
-import {useLayoutEffect, useRef, useState} from 'preact/hooks';
+import {createContext} from 'preact';
+import {useContext, useLayoutEffect, useRef, useState} from 'preact/hooks';
+import {elsewhere} from './data';
+import {COUNTRIES, findOn, isFree, type Code} from './core/where';
 import type {load} from './core/store';
 import {short, start, type At} from './core/series';
 import {GENRES, MOODS, MOST_GENRES, type Prefs, type Status, type Title} from './core/types';
 import {Icon, type IconName} from './icons';
 import {Logo} from './logos';
 
+/** The country everything on screen is about. */
+export const Country = createContext<Code>('US');
 export const go = (path: string) => { location.hash = '#/' + path; };
 export const time = (m: number) => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
 export const kind = (t: {type: string}) => t.type === 'TV' ? 'series' : 'movie';
@@ -65,17 +70,19 @@ export function Marks({title, library, mark}: {title: Title} & MarkProps) {
     <button key={s} aria-pressed={st === s} data-mark={s} onClick={() => s !== 'watching' ? mark(title, s) : st === s ? go('library') : mark(title, s, start(title))}
       aria-label={s === 'watching' && st === s ? `Watching: ${short(title, e)}. Change it in your library` : undefined}><Icon name={s} />{st !== s ? off : on || short(title, e)}</button>)}</div>;
 }
-export function Where({title, services, shared}: {title: Title; services: string[]; shared?: boolean}) {
-  const mine = title.subs.filter(s => services.includes(s)), others = title.subs.filter(s => !services.includes(s));
-  const rows: [string, string[]][] = [['Free', title.free], ['Rent', title.rent], ['Buy', title.buy]];
-  const shops = rows.filter(([, l]) => l.length);
-  const service = (s: string) => title.links[s]
-    ? <a key={s} class="watch" href={title.links[s]} target="_blank" rel="noopener noreferrer" aria-label={`Open ${title.name} on ${s}`}><Logo name={s} /><span><Icon name="play" />Open</span></a> : <Logo key={s} name={s} />;
-  return <div class="where"><Trailer t={title} />
-    {mine.length > 0 && <div><h4>{shared ? 'Included tonight with' : 'Included with your subscription'}</h4><div class="logos">{mine.map(service)}</div></div>}
-    {others.length > 0 && <div><h4>{mine.length ? 'Also included with' : 'Included with a subscription to'}</h4><div class="logos">{others.map(service)}</div></div>}
-    {!title.subs.length && <p class="hint">Not included with any of the eight services right now.</p>}
-    {shops.length > 0 && <details><summary>{shops.map(r => r[0]).join(', ').replace(/, ([^,]*)$/, ' or $1').toLowerCase().replace(/^./, c => c.toUpperCase())}</summary>{shops.map(([n, l]) => <p key={n}><b>{n}</b> {l.join(', ')}</p>)}
-      <a href={`https://www.themoviedb.org/${title.type === 'TV' ? 'tv' : 'movie'}/${title.id.split('-').pop()}/watch?locale=US`} target="_blank" rel="noopener noreferrer">See every listing on TMDB</a></details>}</div>;
+const listed = (l: string[]) => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
+export function Where({title: t, services, shared}: {title: Title; services: string[]; shared?: boolean}) {
+  const c = useContext(Country), {the} = COUNTRIES[c];
+  const mine = t.subs.filter(s => services.includes(s)), rest = t.subs.filter(s => !services.includes(s)), paid = rest.filter(s => !isFree(s)), free = rest.filter(isFree);
+  const shops = ([['Free', t.free], ['Rent', t.rent], ['Buy', t.buy]] as [string, string[]][]).filter(([, l]) => l.length), others = t.subs.length ? [] : elsewhere(t, c).map(k => COUNTRIES[k].the);
+  const service = (s: string) => { const page = t.links[s], find = page ? undefined : findOn(s, t.name, c); return page || find
+    ? <a key={s} class="watch" href={page ?? find} target="_blank" rel="noopener noreferrer" aria-label={page ? `Open ${t.name} on ${s}` : `Look for ${t.name} on ${s}`}><Logo name={s} /><span><Icon name={page ? 'play' : 'search'} />{page ? 'Open' : 'Find'}</span></a> : <Logo key={s} name={s} />; };
+  const row = (title: string, l: string[]) => l.length > 0 && <div><h4>{title}</h4><div class="logos">{l.map(service)}</div></div>;
+  return <div class="where"><Trailer t={t} />
+    {row(shared ? 'Included tonight with' : mine.every(isFree) ? 'Free on your services' : 'Included with your services', mine)}
+    {row(mine.length ? 'Also included with' : 'Included with a subscription to', paid)}{row(mine.length ? 'Also free on' : 'Free on', free)}
+    {!t.subs.length && <p class="hint nowhere">{shops.length ? `Not on a streaming service we follow in ${the}.` : `Not available in ${the} right now, to stream, rent or buy.`}{others.length > 0 && ` You can stream it in ${listed(others)}.`}</p>}
+    {(shops.length > 0 || t.subs.length > 0) && <details><summary>{shops.length ? shops.map(r => r[0]).join(', ').replace(/, ([^,]*)$/, ' or $1').toLowerCase().replace(/^./, c => c.toUpperCase()) : 'More'}</summary>{shops.map(([n, l]) => <p key={n}><b>{n}</b> {l.join(', ')}</p>)}
+      <a href={`https://www.themoviedb.org/${t.type === 'TV' ? 'tv' : 'movie'}/${t.id.split('-').pop()}/watch?locale=${c}`} target="_blank" rel="noopener noreferrer">Every listing in {the}</a></details>}</div>;
 }
 export const Meta = ({t}: {t: Title}) => <p class="meta">{t.year} {kind(t)}, {time(t.minutes)}{t.type === 'TV' ? ' an episode' : ''}{t.cert && <> <span class="cert">{t.cert}</span></>}</p>;

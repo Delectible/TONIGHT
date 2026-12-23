@@ -1,18 +1,19 @@
 // Together on two phones: the rules of a room. Pure: no network, no storage, no clock. The server (site/) runs it.
 // Neither phone is ever told what the other answered or voted, only whether they're done and how it ended.
 import {coupleBatch, coupleSide} from './engine';
-import {GENRES, MOODS, MOST_GENRES, SERVICES, ageOk, asPrefs, type Library, type Prefs, type Title} from './types';
+import {isCode, servicesIn, type Code} from './where';
+import {GENRES, MOODS, MOST_GENRES, ageOk, asPrefs, type Library, type Prefs, type Title} from './types';
 
 export type Vote = 'yes' | 'maybe' | 'no';
 export interface Person { key: string; age: number; out: string[]; old: string[]; prefs?: Prefs; votes: Record<string, Vote> }
 interface Dealt { id: string; label: string; side: 'both' | 0 | 1 }
-export interface Room { v: number; services: string[]; people: Person[]; round: number; shown: string[]; now: Dealt[]; left: number; /** Titles left that fit only one, and whether they've agreed to take turns with them. */ split?: number; turns?: boolean; ended?: boolean }
+export interface Room { v: number; /** Where they're watching: the country of who opened it. */ country?: Code; services: string[]; people: Person[]; round: number; shown: string[]; now: Dealt[]; left: number; /** Titles left that fit only one, and whether they've agreed to take turns with them. */ split?: number; turns?: boolean; ended?: boolean }
 /** What a person brings along: watched or turned down (never offered), offered on earlier evenings (offered last), age limit. */
 export interface Brings { age: number; out: string[]; old: string[] }
 export type Result = {id: string; kind: 'yes' | 'close' | 'maybe'} | {kind: 'none'};
 /** What one phone gets to see. */
 export interface View {
-  v: number; host: boolean; joined: boolean; ended: boolean; services: string[]; mine: Prefs | null; theirsIn: boolean;
+  v: number; host: boolean; joined: boolean; ended: boolean; country: Code; services: string[]; mine: Prefs | null; theirsIn: boolean;
   round: number; picks: {id: string; label: string; side: 'both' | 'me' | 'them'}[]; left: number; split: number; votes: Record<string, Vote>; theyVoted: boolean; result: Result | null;
 }
 export class Refused extends Error { constructor(public status: number, message: string) { super(message); } }
@@ -27,10 +28,10 @@ export function prefsFrom(v: any): Prefs {
   if (![...MOODS, 'Any'].includes(v?.mood) || genres.length > MOST_GENRES || new Set(genres).size < genres.length || !genres.every(g => (GENRES as readonly unknown[]).includes(g)) || !['Either', 'Movie', 'TV'].includes(v?.type) || ![30, 60, 120, 180].includes(v?.limit)) throw new Refused(400, 'Those answers don’t look right.');
   return {mood: v.mood, genres, type: v.type, limit: v.limit};
 }
-export function open(key: string, services: unknown, b: Brings): Room {
-  const mine = list(services, s => (SERVICES as readonly string[]).includes(s));
+export function open(key: string, services: unknown, b: Brings, where?: unknown): Room {
+  const country = isCode(where) ? where : 'US', here = servicesIn(country), mine = list(services, s => here.includes(s));
   if (!mine.length) throw new Refused(400, 'Choose at least one streaming service first.');
-  return {v: 1, services: mine, people: [{key, ...b, votes: {}}], round: 0, shown: [], now: [], left: 0};
+  return {v: 1, country, services: mine, people: [{key, ...b, votes: {}}], round: 0, shown: [], now: [], left: 0};
 }
 export function join(r: Room, key: string, b: Brings) {
   if (r.ended) throw new Refused(410, 'This one has ended. Ask for a new link.');
@@ -82,6 +83,6 @@ export function outcome(r: Room): Result | null {
 }
 export function view(r: Room, who: number): View {
   const me = r.people[who], them = r.people[1 - who];
-  return {v: r.v, host: who === 0, joined: r.people.length > 1, ended: !!r.ended, services: r.services, mine: me.prefs ? asPrefs(me.prefs) : null, theirsIn: !!them?.prefs, round: r.round,
+  return {v: r.v, host: who === 0, joined: r.people.length > 1, ended: !!r.ended, country: r.country ?? 'US', services: r.services, mine: me.prefs ? asPrefs(me.prefs) : null, theirsIn: !!them?.prefs, round: r.round,
     picks: r.now.map(({id, label, side}) => ({id, label, side: side === 'both' ? 'both' : side === who ? 'me' : 'them'})), left: r.left, split: r.turns ? 0 : r.split ?? 0, votes: me.votes, theyVoted: !!them && voted(r, them), result: outcome(r)};
 }

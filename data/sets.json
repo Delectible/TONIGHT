@@ -1,0 +1,22 @@
+[
+{"name":"Star Wars Original Trilogy","aka":["old star wars","star wars episodes 4 5 6","first star wars trilogy","star wars ot"],"movies":["Star Wars 1977","The Empire Strikes Back 1980","Return of the Jedi 1983"]},
+{"name":"Star Wars Prequel Trilogy","aka":["star wars prequels","star wars episodes 1 2 3"],"movies":["Star Wars: Episode I - The Phantom Menace 1999","Star Wars: Episode II - Attack of the Clones 2002","Star Wars: Episode III - Revenge of the Sith 2005"]},
+{"name":"Star Wars Sequel Trilogy","aka":["new star wars","star wars sequels","star wars episodes 7 8 9"],"movies":["Star Wars: The Force Awakens 2015","Star Wars: The Last Jedi 2017","Star Wars: The Rise of Skywalker 2019"]},
+{"name":"Marvel Cinematic Universe","aka":["mcu","marvel movies","marvel"],"keyword":180547},
+{"name":"Christmas movies","aka":["christmas","xmas movies","holiday movies","xmas"],"keyword":207317,"order":"votes"},
+{"name":"Anime","aka":["japanese animation"],"keyword":210024,"order":"votes"},
+{"name":"Middle-earth","aka":["lord of the rings trilogy","lotr","lotr trilogy","tolkien","hobbit trilogy"],"collections":[119,121938]},
+{"name":"Wizarding World","aka":["harry potter movies","hp movies","hogwarts"],"collections":[1241,435259]},
+{"name":"James Bond","aka":["007","bond","bond movies","james bond movies"],"collections":[645]},
+{"name":"Daniel Craig’s James Bond","aka":["daniel craig bond"],"movies":["Casino Royale 2006","Quantum of Solace 2008","Skyfall 2012","Spectre 2015","No Time to Die 2021"]},
+{"name":"The Dark Knight Trilogy","aka":["nolan batman","christian bale batman","batman trilogy","dark knight trilogy"],"collections":[263]},
+{"name":"Tobey Maguire’s Spider-Man","aka":["tobey maguire spiderman","raimi spiderman","original spider man trilogy","spiderman trilogy"],"movies":["Spider-Man 2002","Spider-Man 2 2004","Spider-Man 3 2007"]},
+{"name":"Tom Holland’s Spider-Man","aka":["tom holland spiderman","mcu spider man"],"movies":["Spider-Man: Homecoming 2017","Spider-Man: Far From Home 2019","Spider-Man: No Way Home 2021"]},
+{"name":"Before Trilogy","aka":["before sunrise trilogy"],"movies":["Before Sunrise 1995","Before Sunset 2004","Before Midnight 2013"]},
+{"name":"Cornetto Trilogy","aka":["three flavours cornetto","edgar wright trilogy","blood and ice cream trilogy"],"movies":["Shaun of the Dead 2004","Hot Fuzz 2007","The World's End 2013"]},
+{"name":"Dollars Trilogy","aka":["man with no name trilogy","spaghetti western trilogy"],"collections":[14890]},
+{"name":"Disney Renaissance","aka":["90s disney","disney 90s movies"],"movies":["The Little Mermaid 1989","Beauty and the Beast 1991","Aladdin 1992","The Lion King 1994","Pocahontas 1995","The Hunchback of Notre Dame 1996","Hercules 1997","Mulan 1998","Tarzan 1999"]},
+{"name":"Fast & Furious","aka":["fast and the furious","fast furious movies"],"collections":[9485]},
+{"name":"Breaking Bad universe","aka":["breaking bad order"],"movies":["Breaking Bad 2008","Better Call Saul 2015","El Camino: A Breaking Bad Movie 2019"]},
+{"name":"Game of Thrones universe","aka":["westeros"],"movies":["Game of Thrones 2011","House of the Dragon 2022"]}
+]

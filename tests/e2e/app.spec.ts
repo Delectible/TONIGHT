@@ -1,9 +1,9 @@
+import fs from 'node:fs';
 // Runs the built single file (npm run build first) the way it's really opened, with live covers.
 import {expect, test as base, type Page} from '@playwright/test';
-import fs from 'node:fs';
+import {DATA, elsewhere, region} from './data';
 // APP=https://… runs the same tests on the live site.
 const APP = process.env.APP ?? 'file://' + process.cwd() + '/dist/index.html';
-const DATA = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')).titles as {id: string; name: string; poster: string; posterAlt?: string; genres: string[]; type: string; minutes: number; cert: string; subs: string[]; legacyId?: string}[];
 const get = (id: string) => DATA.find(t => t.id === id)!;
 const ALL = ['Netflix', 'Hulu', 'Disney+', 'Prime Video', 'Apple TV', 'HBO Max', 'Peacock', 'Paramount+'];
 
@@ -184,7 +184,7 @@ test('a tap is stored at once, even if the page closes in the same instant', asy
 
 test('opening a title on its service is a safe link and marks nothing', async ({page}) => {
   await open(page); await page.goto(APP + '#/search?q=Severance'); const a = page.locator('[data-title="tmdb-tv-95396"] a.watch').first();
-  expect(await a.getAttribute('href')).toMatch(/^https:\/\/tv\.apple\.com\/show\/.+/); expect(await a.getAttribute('rel')).toContain('noopener');
+  expect(await a.getAttribute('href')).toMatch(/^https:\/\/tv\.apple\.com\/us\/show\/.+/); expect(await a.getAttribute('rel')).toContain('noopener');
   await a.evaluate(e => e.addEventListener('click', x => x.preventDefault())); await a.click();
   expect(await page.evaluate(() => JSON.parse(localStorage.tonight_v1).library)).toEqual({});
 });
@@ -205,3 +205,32 @@ test('no internet: says so, layout and buttons still work [blocked]', async ({pa
   await page.getByRole('button', {name: 'Three more'}).click(); await expect(page.locator('.card')).toHaveCount(3);
   await page.getByRole('link', {name: 'Services'}).click(); await page.getByText('Covers not showing?').click(); await page.getByRole('button', {name: 'Test the covers'}).click(); await expect(page.getByRole('status')).toContainText(/TMDB.*(blocked|offline)/);
 });
+
+test('country: Australia has its own services, links and answers; going back keeps the old ones', async ({page}) => {
+  await open(page, ['Hulu', 'Netflix']); await page.goto(APP + '#/services');
+  const country = page.getByLabel('Watching in'); await expect(country).toHaveValue('US'); await expect(page.locator('[data-service="Stan"]')).toHaveCount(0);
+  await country.selectOption('AU'); await expect(page.locator('[data-service="Hulu"]')).toHaveCount(0); await expect(page.locator('[data-service="Netflix"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-service="Stan"]').click(); await logosWhole(page); await noSideScroll(page); await shot(page, 'services-au');
+  await page.goto(APP + '#/search?q=The%20Bear'); const bear = page.locator('.result').filter({has: page.getByRole('heading', {name: 'The Bear', exact: true})}).first();
+  await expect(bear.getByRole('link', {name: 'Open The Bear on Disney+'})).toHaveAttribute('href', /disneyplus\.com/); await expect(bear.locator('[data-logo="Hulu"]')).toHaveCount(0); await expect(bear.getByText('Every listing in Australia')).toHaveAttribute('href', /locale=AU/);
+  await page.reload(); await expect(page.locator('footer')).toContainText('in Australia');
+  await page.goto(APP + '#/services'); await country.selectOption('US'); await expect(page.locator('[data-service="Hulu"]')).toHaveAttribute('aria-pressed', 'true');
+});
+test('picks change with the country, and a title that isn’t there says so', async ({page}) => {
+  const none = region('AU').titles.filter(t => !t.subs.length && !t.rent.length && !t.buy.length && !t.free.length && elsewhere(t, 'AU').includes('US')).sort((a, b) => b.votes - a.votes)[0];
+  await open(page, ['Stan', 'SBS On Demand']); await page.goto(APP + '#/services'); await page.getByLabel('Watching in').selectOption('AU');
+  await page.goto(APP + '#/'); await expect(page.getByText('Your services in Australia')).toBeVisible(); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click();
+  await expect(page.locator('.card')).toHaveCount(3); for (const id of await page.locator('.card').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.title!))) expect(region('AU').byId.get(id)!.subs.some(s => ['Stan', 'SBS On Demand'].includes(s))).toBe(true);
+  for (const c of await page.locator('.card').all()) { await expect(c.getByText(/on your services|with your services/)).toBeVisible(); const id = (await c.getAttribute('data-title'))!;
+    expect((await c.locator('[data-logo]').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.logo!))).sort()).toEqual([...region('AU').byId.get(id)!.subs].sort()); }
+  await page.waitForTimeout(1200); await shot(page, 'picks-au');
+  await page.goto(APP + '#/search?q=' + encodeURIComponent(none.name)); const r = page.locator(`[data-title="${none.id}"]`).first(); await expect(r).toContainText('Not available in Australia right now'); await expect(r).toContainText('the United States'); await shot(page, 'nowhere');
+});
+test('search: a studio, a trilogy, a slip of the finger', async ({page}) => {
+  await open(page); const box = page.getByRole('searchbox'); await page.goto(APP + '#/search');
+  await box.fill('Studio Ghibli'); await box.press('Enter'); const g = page.locator('[data-group="Studio Ghibli"]'); await expect(g.locator('.result')).toHaveCount(12); await expect(g).toContainText('Spirited Away'); await shot(page, 'ghibli'); await noSideScroll(page);
+  await g.getByRole('button', {name: /Show all/}).click(); expect(await g.locator('.result').count()).toBeGreaterThan(20);
+  await box.fill('star wars trilogy'); await box.press('Enter'); await page.getByRole('link', {name: /Star Wars Original Trilogy/}).click(); await expect(page.locator('[data-group] .result')).toHaveCount(3); await shot(page, 'trilogy');
+  await box.fill('stuido gibli'); await box.press('Enter'); await expect(page.getByText('so this is for “studio ghibli”')).toBeVisible();
+});
+

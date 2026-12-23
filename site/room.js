@@ -1,8 +1,11 @@
 // One room = one Durable Object: every tap on either phone goes through here, one at a time. Rules: src/core/room.ts.
 import {DurableObject} from 'cloudflare:workers';
-import {TITLES, byId} from '../src/data/index.ts';
+// Only what the rules need of each title (scripts/server-list.mjs): the page already carries the whole list, and a Worker has a size limit.
+import raw from './list.json';
+import {regions} from '../src/data/make.ts';
 import * as rules from '../src/core/room.ts';
 
+const region = regions(raw), {byId} = region('US');
 const DAY = 86_400_000;
 export class Room extends DurableObject {
   async run(action, body, key) {
@@ -10,16 +13,17 @@ export class Room extends DurableObject {
       let room = await this.ctx.storage.get('room'), who;
       if (action === 'open') {
         if (room) throw new rules.Refused(409, 'Try again.');
-        room = rules.open(key, body.services, rules.brings(body, byId)); who = 0;
+        room = rules.open(key, body.services, rules.brings(body, byId), body.country); who = 0;
         await this.ctx.storage.setAlarm(Date.now() + DAY);
       } else {
         if (!room) throw new rules.Refused(404, 'This link has run out. They last a day.');
+        const {titles} = region(room.country ?? 'US');
         if (action === 'join') { rules.join(room, key, rules.brings(body, byId)); who = 1; }
         else who = rules.seat(room, key);
-        if (action === 'answer') rules.answer(room, who, rules.prefsFrom(body.prefs), TITLES);
+        if (action === 'answer') rules.answer(room, who, rules.prefsFrom(body.prefs), titles);
         if (action === 'vote') rules.vote(room, who, body.round, body.id, body.vote);
-        if (action === 'more') rules.more(room, body.round, TITLES);
-        if (action === 'split') rules.split(room, body.round, TITLES);
+        if (action === 'more') rules.more(room, body.round, titles);
+        if (action === 'split') rules.split(room, body.round, titles);
         if (action === 'leave') rules.leave(room);
       }
       if (action !== 'look') await this.ctx.storage.put('room', room);

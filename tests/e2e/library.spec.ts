@@ -1,7 +1,8 @@
 import {expect, test as base, type Page} from '@playwright/test';
 import fs from 'node:fs';
+import {DATA} from './data';
 const APP = process.env.APP ?? 'file://' + process.cwd() + '/dist/index.html', HTML = fs.readFileSync('dist/index.html', 'utf8');
-const T = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')).titles as {id: string; name: string; seasons?: [number, number][]; ended?: boolean; type: string; year: number; poster: string; links: Record<string, string>}[];
+const T = DATA;
 const good = T.find(t => t.name === 'The Good Place')!, sev = T.find(t => t.name === 'Severance')!;
 const test = base.extend<{errors: string[]}>({errors: [async ({page}, use) => { const e: string[] = []; page.on('pageerror', x => e.push(String(x))); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL/.test(m.text())) e.push(m.text()); }); await use(e); expect(e).toEqual([]); }, {auto: true}]});
 const E = (t: typeof good, x: object) => ({name: t.name, type: t.type, year: t.year, poster: t.poster, at: Date.now(), ...x});
