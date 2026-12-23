@@ -85,4 +85,4 @@ export function Where({title: t, services, shared}: {title: Title; services: str
     {(shops.length > 0 || t.subs.length > 0) && <details><summary>{shops.length ? shops.map(r => r[0]).join(', ').replace(/, ([^,]*)$/, ' or $1').toLowerCase().replace(/^./, c => c.toUpperCase()) : 'More'}</summary>{shops.map(([n, l]) => <p key={n}><b>{n}</b> {l.join(', ')}</p>)}
       <a href={`https://www.themoviedb.org/${t.type === 'TV' ? 'tv' : 'movie'}/${t.id.split('-').pop()}/watch?locale=${c}`} target="_blank" rel="noopener noreferrer">Every listing in {the}</a></details>}</div>;
 }
-export const Meta = ({t}: {t: Title}) => <p class="meta">{t.year} {kind(t)}, {time(t.minutes)}{t.type === 'TV' ? ' an episode' : ''}{t.cert && <> <span class="cert">{t.cert}</span></>}</p>;
+export const Meta = ({t}: {t: Title}) => <p class="meta">{t.year} {kind(t)}{t.minutes > 0 && <>, {time(t.minutes)}{t.type === 'TV' ? ' an episode' : ''}</>}{t.cert && <> <span class="cert">{t.cert}</span></>}</p>;

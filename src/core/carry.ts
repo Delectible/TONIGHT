@@ -4,13 +4,19 @@ import {isCode, type Code} from './where';
 import {SERVICES, type Library, type Status, type Title} from './types';
 
 const STATUS: Status[] = ['saved', 'watched', 'skip', 'watching'];
-export function pack(s: Saved): string {
-  const l = Object.entries(s.library).map(([id, e]) => [id.replace(/^tmdb-/, ''), STATUS.indexOf(e.status), Math.round(e.at / 1000), ...(e.season ? [e.season, e.episode ?? 1] : [])]);
+export function pack(s: Saved, known: ReadonlyMap<string, Title>): string {
+  const l = Object.entries(s.library).map(([id, e]) => [id.replace(/^tmdb-/, ''), STATUS.indexOf(e.status), Math.round(e.at / 1000), ...(known.has(id) ? e.season ? [e.season, e.episode ?? 1] : [] : [e.season ?? 0, e.episode ?? 0, [e.name, e.type, e.year, e.poster]])]);
   return btoa(JSON.stringify([1, s.services.map(x => SERVICES.indexOf(x)), s.age, l, s.country])).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 export interface Brought { country: Code; services: string[]; age: number; library: Library; unknown: number }
+/** A title that isn't in our list brings its own name and cover. */
+function own(id: unknown, v: unknown): (Pick<Title, 'id' | 'name' | 'type' | 'year' | 'poster'>) | undefined {
+  if (typeof id !== 'string' || !/^(movie|tv)-\d{1,9}$/.test(id) || !Array.isArray(v)) return undefined;
+  const [name, , year, poster] = v; if (typeof name !== 'string' || !name || name.length > 200 || !whole(year, 2100) || typeof poster !== 'string' || !/^\/[\w-]+\.(jpg|png)$/.test(poster)) return undefined;
+  return {id: 'tmdb-' + id, name, type: id.startsWith('tv') ? 'TV' : 'Movie', year, poster};
+}
 const whole = (n: unknown, max: number): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= max;
-/** Anyone can write such a link, so nothing in it is trusted: only known titles, services and numbers come through. */
+/** Anyone can write such a link, so nothing in it is trusted: only titles, services and numbers that look right come through. */
 export function unpack(text: string, byId: Map<string, Title>): Brought | null {
   try {
     const [v, services, age, list, country] = JSON.parse(atob(text.replace(/-/g, '+').replace(/_/g, '/')));
@@ -18,7 +24,7 @@ export function unpack(text: string, byId: Map<string, Title>): Brought | null {
     const library: Library = {}; let unknown = 0;
     for (const row of list) {
       if (!Array.isArray(row)) return null;
-      const [id, st, at, season, episode] = row, t = byId.get('tmdb-' + id), status = STATUS[st];
+      const [id, st, at, season, episode, extra] = row, t = byId.get('tmdb-' + id) ?? own(id, extra), status = STATUS[st];
       if (!t || !status) { unknown++; continue; }
       library[t.id] = {...entry(t, status), at: whole(at, Date.now() / 1000) ? at * 1000 : Date.now(), ...(t.type === 'TV' && whole(season, 9999) && whole(episode, 9999) ? {season, episode} : {})};
     }

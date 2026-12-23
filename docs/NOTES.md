@@ -12,11 +12,11 @@ are kept in `data/cache` for a day.
   `in`, `COUNTRIES` in the script. Resolve ids with `region(country).byId`, never
   the US `byId`, or a card shows American services.
 - Services are only ever added at the end: library links hold their numbers.
-- **Size.** The Worker may be 3 MB zipped and is 2.3; the page is 2 MB of that. So
-  the server gets a short list (`scripts/server-list.mjs`), but every visit
-  after five minutes downloads the page again (1.9 MB): Cloudflare takes the ETag
-  off our web pages, strong or weak (seen 2026-12-23). Next step: the list as a file
-  of its own with a dated name, which phones can keep.
+- **Two pages from one source.** `dist/index.html` has the list inside and opens
+  with a double click. `dist/hosted/index.html` (the site) asks for
+  `/list/<name>.json`; the name changes with the list, so phones keep it for good.
+  Cloudflare takes the ETag off our web pages, strong or weak (seen 2026-12-23).
+- **Size.** The Worker may be 3 MB zipped and is 2.0; the list is most of it.
 - **It's a snapshot.** `checked` is shown in the footer. Refresh it before
   anyone relies on it. TMDB allows keeping its data for six months at most.
 - A service counts only through its own subscription. Add-on channels ("HBO Max
@@ -34,6 +34,24 @@ are kept in `data/cache` for a day.
 - Age ratings are the US ones in every country.
 - The country is guessed from the clock, then the language. Anyone with services
   from before 0.13 is in the US.
+
+## Between releases, and beyond the list (`site/list.js`)
+One Durable Object, `List`, asks TMDB with the Worker's secret `TMDB_TOKEN` (Luca
+set it in the dashboard; never a plain variable of that name, it would replace it).
+- **Weekly refresh:** Wednesdays 09:23 UTC (`triggers` in `wrangler.jsonc`), in
+  steps of 40 titles, because a free account may ask 50 things per turn; about
+  three minutes. It keeps only what changed since the release plus up to 400 new
+  titles, and refuses a result that loses too many. The page gets that from
+  `/api/news`. It belongs to one list: after a release it starts over at the next
+  Wednesday. The result of the last run is kept as `last` in the object.
+- **`/api/look?q=`:** titles from our list by id, up to eight others whole, kept
+  six hours; 40 searches a minute per address. Our own results never wait for it.
+- `src/core/tmdb.js` turns TMDB's answer into a title, for this and the script.
+- A title outside the list carries its own name and cover in a library link.
+- Together leaves new titles out: both phones must know every title.
+- **Locally** the server can't use the saved key: `scripts/dev-tmdb.mjs` passes its
+  questions on (Playwright starts both). Start the refresh by hand with
+  `curl 'localhost:8799/__scheduled?cron=x'`.
 
 ## Search (`search.ts`)
 Titles by name, other names (TMDB, `data/nicknames.json`), initials (HIMYM) and

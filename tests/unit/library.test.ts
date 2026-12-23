@@ -61,17 +61,23 @@ describe('taking a library along', () => {
   const none = {night: 0, tonight: [], before: {}}, good = named('The Good Place'), dune = TITLES.find(t => t.type === 'Movie')!;
   const s: Saved = {country: 'US', services: ['Netflix', 'Hulu'], age: 2, offered: none, library: {[good.id]: {...entry(good, 'watching'), season: 2, episode: 5}, ...lib({[dune.id]: 'saved'})}};
   it('comes out as it went in', () => {
-    const b = unpack(pack(s), byId)!; expect(pack(s)).toMatch(/^[\w-]+$/);
+    const b = unpack(pack(s, byId), byId)!; expect(pack(s, byId)).toMatch(/^[\w-]+$/);
     expect(b.services).toEqual(s.services); expect(b.age).toBe(2); expect(b.library[good.id]).toMatchObject({status: 'watching', season: 2, episode: 5, name: 'The Good Place'}); expect(b.library[dune.id].status).toBe('saved');
   });
   it('the later mark wins, nothing here is lost', () => {
-    const here: Saved = {country: 'US', services: ['Peacock'], age: 3, offered: none, library: {[dune.id]: {...entry(dune, 'watched'), at: Date.now() + 5000}}}, m = merge(here, unpack(pack(s), byId)!);
+    const here: Saved = {country: 'US', services: ['Peacock'], age: 3, offered: none, library: {[dune.id]: {...entry(dune, 'watched'), at: Date.now() + 5000}}}, m = merge(here, unpack(pack(s, byId), byId)!);
     expect(m.library[dune.id].status).toBe('watched'); expect(Object.keys(m.library)).toHaveLength(2); expect(m.services).toEqual(['Netflix', 'Hulu', 'Peacock']); expect(m.age).toBe(2);
   });
   it('trusts nothing in a link', () => {
     const link = (x: unknown) => btoa(JSON.stringify(x));
-    for (const bad of ['', 'x', 'e30', link({}), link([2, [], 3, []]), link([1, [], 3, ['x']]), pack(s).slice(0, 40)]) expect(unpack(bad, byId), bad).toBeNull();
+    for (const bad of ['', 'x', 'e30', link({}), link([2, [], 3, []]), link([1, [], 3, ['x']]), pack(s, byId).slice(0, 40)]) expect(unpack(bad, byId), bad).toBeNull();
     const id = good.id.slice(5), b = unpack(link([1, [0, 99, '<b>'], 7, [['__proto__', 0, 1], ['tv-0', 0, 1], [id, 9, 1], [id, 3, 9e12, -4, 'x']]]), byId)!;
     expect(b.unknown).toBe(3); expect(b.services).toEqual(['Netflix']); expect(b.age).toBe(3); expect(b.library[good.id].season).toBeUndefined(); expect(b.library[good.id].at).toBeLessThanOrEqual(Date.now());
   });
+});
+it('a title we don’t list travels with its own name and cover, and nothing odd gets in that way', () => {
+  const e = {status: 'saved' as const, at: Date.now(), name: 'The <b>Lost</b> Room', type: 'TV' as const, year: 2006, poster: '/abc.jpg', season: 1, episode: 2};
+  const b = unpack(pack({country: 'AU', services: [], age: 3, offered: {night: 0, tonight: [], before: {}}, library: {'tmdb-tv-3868': e}}, byId), byId)!; expect(b.unknown).toBe(0); expect(b.library['tmdb-tv-3868']).toMatchObject({name: e.name, year: 2006, poster: '/abc.jpg', season: 1, episode: 2, type: 'TV'}); expect(b.country).toBe('AU');
+  const odd = (id: unknown, extra: unknown) => unpack(btoa(JSON.stringify([1, [], 3, [[id, 0, 1, 0, 0, extra]]])), byId)!.unknown;
+  for (const [id, x] of [['tv-3868', ['A', 'TV', 2006, 'https://evil.example/x.jpg']], ['tv-3868', ['A', 'TV', 2006, '//evil/x.jpg']], ['__proto__', ['A', 'TV', 2006, '/a.jpg']], ['tv-3868', [5, 'TV', 2006, '/a.jpg']], ['tv-3868', 'x']]) expect(odd(id, x)).toBe(1);
 });

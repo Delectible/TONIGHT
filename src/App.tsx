@@ -3,7 +3,8 @@ import type {ComponentChildren} from 'preact';
 import {CHECKED, GROUPS, TITLES, byId, region} from './data';
 import {CODES, COUNTRIES, freeHow, isFree, servicesIn, type Code} from './core/where';
 import {coupleBatch, couplePool, loosen, soloBatch, soloPool, type Batch, type Pick} from './core/engine';
-import {search, type Role} from './core/search';
+import {regions} from './data/make';
+import {plain, search, type Role} from './core/search';
 import {merge, pack, unpack} from './core/carry';
 import {advance, next, place} from './core/series';
 import {entry, load, loadSession, offer, save, saveSession, tonight, type Saved, type Session} from './core/store';
@@ -16,7 +17,7 @@ import {Icon, Mark, type IconName} from './icons';
 
 /** Where TONIGHT lives now. Its first address still works, with a library of its own. */
 const HOME = 'https://tonight.dingodigital.app/', MOVED = location.hostname === 'tonight.darkroomcamera.app';
-const bringLink = (s: Saved) => (HOSTED && !MOVED ? location.origin + location.pathname : HOME) + '#/bring/' + pack(s);
+const bringLink = (s: Saved) => (HOSTED && !MOVED ? location.origin + location.pathname : HOME) + '#/bring/' + pack(s, byId);
 
 const route = () => { const [path, q = ''] = location.hash.replace(/^#\/?/, '').split('?'); return {path, query: new URLSearchParams(q).get('q') ?? ''}; };
 /** How deep a page is, so the next one slides in from the right side. */
@@ -89,7 +90,7 @@ export function App() {
     {!stored && <p class="note" role="alert">This browser isn’t letting TONIGHT save, so your library will be gone when you close it. Private browsing does this.</p>}
     <main key={path} class={side.current}><Country.Provider value={country}>{page}</Country.Provider></main>
     <footer>Where to watch in {COUNTRIES[country].the}: checked {CHECKED}, from <a href={`https://www.justwatch.com/${COUNTRIES[country].watch}`} target="_blank" rel="noopener noreferrer">JustWatch</a> through TMDB. Things move, so check before you settle in.<br />
-      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.13, a prototype</footer>
+      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.14, a prototype</footer>
   </div>;
 }
 
@@ -207,7 +208,7 @@ function LibraryPage({library, mark, services, link}: MarkProps & {services: str
   const list = (s: Status) => Object.entries(library).filter(([, e]) => e.status === s).sort((x, y) => y[1].at - x[1].at);
   const section = (s: Status, name: string, empty: string) => <section class="shelf" data-shelf={s}><h3>{name}</h3>{list(s).length
     ? <div class="grid">{list(s).map(([id, e]) => <div key={id} class="item" data-title={id}><a href={'#/search?q=' + encodeURIComponent(e.name)}><Poster title={byId.get(id) ?? e} /></a><b>{e.name}</b><span class="meta">{e.year} {kind(e)}</span>
-      <div class="marks">{s === 'saved' && byId.get(id) && <button onClick={() => mark(byId.get(id)!, 'watched')}>Watched</button>}<button onClick={() => mark({id}, s)}>Remove</button></div></div>)}</div>
+      <div class="marks">{s === 'saved' && <button onClick={() => mark({id}, 'watched')}>Watched</button>}<button onClick={() => mark({id}, s)}>Remove</button></div></div>)}</div>
     : <p class="hint">{empty}</p>}</section>;
   return <><h2 tabIndex={-1}>Your library</h2><p class="sub">Kept in this browser. Opening a title never marks it watched; you do that. What you save and turn down nudges Just Me towards your taste.</p>
     {going.length > 0 && <section class="shelf" data-shelf="watching"><h3>Watching</h3><div class="shows">{going.map(([id, e]) => <Going key={id} id={id} e={e} mark={mark} services={services} full />)}</div></section>}
@@ -216,17 +217,38 @@ function LibraryPage({library, mark, services, link}: MarkProps & {services: str
 }
 
 const DID: Record<Role, string> = {actor: 'Actor', director: 'Director', producer: 'Producer'};
+const near = (name: string, query: string) => plain(name).startsWith(plain(query));
+/** Beyond our list: the server asks TMDB. Only on the site; the downloaded page has no server. */
+function useFurther(query: string, titles: Title[]): {state: string; titles: Title[]} {
+  const country = useContext(Country), [got, setGot] = useState<{q: string; error?: string; known: string[]; raw?: Parameters<typeof regions>[0]}>({q: '', known: []});
+  useEffect(() => {
+    if (!HOSTED || query.trim().length < 2 || query.trim().length > 80) return;
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), 20_000); let here = true;
+    fetch('/api/look?q=' + encodeURIComponent(query.trim()), {signal: stop.signal}).then(async r => { const a = await r.json(); if (here) setGot(r.ok ? {q: query, known: a.known, raw: a} : {q: query, known: [], error: a.error}); })
+      .catch(() => { if (here) setGot({q: query, known: [], error: 'Couldn’t look further on TMDB. Check your internet.'}); }).finally(() => clearTimeout(late));
+    return () => { here = false; stop.abort(); clearTimeout(late); };
+  }, [query]);
+  return useMemo(() => {
+    if (!HOSTED || !query.trim() || query.trim().length < 2 || query.trim().length > 80) return {state: '', titles: []};
+    if (got.q !== query) return {state: 'busy', titles: []};
+    const ours = new Map(titles.map(t => [t.id, t])), more = got.raw ? regions(got.raw)(country).titles : [];
+    return {state: got.error ? '!' + got.error : 'done', titles: [...got.known.flatMap(id => ours.get(id) ?? []), ...more.filter(t => !ours.has(t.id))]};
+  }, [got, query, titles, country]);
+}
 function SearchPage({titles, query, services, ...m}: {titles: Title[]; query: string; services: string[]} & MarkProps) {
-  const r = useMemo(() => search(titles, query, GROUPS), [titles, query]), [all, setAll] = useState('');
+  const r = useMemo(() => search(titles, query, GROUPS), [titles, query]), [all, setAll] = useState(''), further = useFurther(query, titles);
   const row = (t: Title, roles?: Role[]) => <article key={t.id} class="result" data-title={t.id}><Poster title={t} /><div><h3>{t.name}</h3><Meta t={t} />{roles && <p class="role">{roles.map(x => DID[x]).join(', ')}</p>}
     {!roles && <p class="meta">{t.directors.length > 0 && <>Directed by {t.directors.slice(0, 2).join(', ')}. </>}With {t.actors.slice(0, 3).join(', ')}.</p>}<Where title={t} services={services} /><Marks title={t} {...m} /></div></article>;
-  const none = query && !r.group && !r.titles.length && !r.people.length, find = (q: string) => '#/search?q=' + encodeURIComponent(q), shown = all === query ? 200 : 12;
+  const shownIds = new Set([...(r.group?.titles ?? []), ...r.titles].map(t => t.id)), beyond = further.titles.filter(t => !shownIds.has(t.id));
+  const none = query && further.state !== 'busy' && !beyond.length && !r.group && !r.titles.length && !r.people.length, find = (q: string) => '#/search?q=' + encodeURIComponent(q), shown = all === query ? 200 : 12;
   return <><h2 tabIndex={-1}>Search</h2><SearchBox key={query} query={query} />
     {!query && <p class="hint">Try a title, a person, a studio or a series: <a href={find('Knives Out')}>Knives Out</a>, <a href={find('Zendaya')}>Zendaya</a>, <a href={find('Studio Ghibli')}>Studio Ghibli</a>, <a href={find('Star Wars Original Trilogy')}>Star Wars Original Trilogy</a>.</p>}
-    {none && <p class="note" role="status">Nothing for “{query}” in the {titles.length.toLocaleString('en-US')} titles this version knows. That doesn’t mean it isn’t streaming somewhere. <a href={'https://www.themoviedb.org/search?query=' + encodeURIComponent(query)} target="_blank" rel="noopener noreferrer">Look on TMDB</a></p>}
-    {r.meant && <p class="hint" role="status">Nothing for “{query}”, so this is for “{r.meant}”.</p>}
+    {none && <p class="note" role="status">{further.state === 'done' ? <>Nothing for “{query}”, not even on TMDB. Check the spelling, or try fewer words.</> : <>Nothing for “{query}” in the {titles.length.toLocaleString('en-US')} titles this version knows. That doesn’t mean it isn’t streaming somewhere.</>} <a href={'https://www.themoviedb.org/search?query=' + encodeURIComponent(query)} target="_blank" rel="noopener noreferrer">Look on TMDB</a></p>}
+    {r.meant && !beyond.some(t => near(t.name, query)) && <p class="hint" role="status">Nothing for “{query}”, so this is for “{r.meant}”.</p>}
     {r.group && <section data-group={r.group.name}><h3 class="group">{r.group.name}<small>{r.group.titles.length} titles</small></h3>{r.group.titles.slice(0, shown).map(t => row(t))}{r.group.titles.length > shown && <button class="quiet" onClick={() => setAll(query)}>Show all {r.group.titles.length}</button>}</section>}
     {r.more.length > 0 && <section class="sets" aria-label="Series and studios"><h3>{r.group ? 'See also' : 'Series and studios'}</h3><div class="chips">{r.more.map(g => <a key={g.name} class="chip" href={find(g.name)}>{g.name}<small>{g.titles.length}</small></a>)}</div></section>}
     {r.titles.length > 0 && <section><h3 class="group">Titles</h3>{r.titles.map(t => row(t))}</section>}
-    {r.people.map(p => <section key={p.name} data-person={p.name}><h3 class="group">{p.name}</h3>{p.credits.slice(0, 12).map(c => row(c.title, c.roles))}</section>)}</>;
+    {beyond.length > 0 && <section data-group="more"><h3 class="group">{r.group || r.titles.length || r.people.length ? 'More from TMDB' : 'From TMDB'}</h3>{beyond.map(t => row(t))}</section>}
+    {r.people.map(p => <section key={p.name} data-person={p.name}><h3 class="group">{p.name}</h3>{p.credits.slice(0, 12).map(c => row(c.title, c.roles))}</section>)}
+    {further.state === 'busy' && <p class="hint" role="status">Looking for more on TMDB…</p>}{further.state.startsWith('!') && !none && <p class="hint" role="status">{further.state.slice(1)}</p>}</>;
 }

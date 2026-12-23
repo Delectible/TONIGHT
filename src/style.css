@@ -117,3 +117,4 @@ main.fwd{animation:from-right .32s var(--out)}main.bwd{animation:from-left .32s 
 .country{display:flex;align-items:center;flex-wrap:wrap;gap:12px;font-weight:600;margin:4px 0 26px}
 .logo-tile.named{display:inline-flex;align-items:center;gap:7px;padding:4px 8px 4px 5px;color:#1b1130;font-weight:700;font-size:12.5px;line-height:1.05;text-align:left;width:auto;min-width:86px;max-width:128px}.logo-tile.named img{width:28px;height:28px;border-radius:7px;flex:none}
 .service .logo-tile.named{width:100%;max-width:none;font-size:15px;justify-content:center}.group small,.sets small{color:var(--haze);font-size:15px;font-weight:600;font-family:inherit;margin-left:10px}.sets small{margin-left:0}.sets{margin:22px 0}.sets a.chip{text-decoration:none}
+.loading{padding:40vh 24px 0;text-align:center;color:var(--haze);font-size:17px}

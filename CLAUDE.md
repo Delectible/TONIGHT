@@ -52,4 +52,5 @@ pushes included (Luca, 2026-12-23).
 - `docs/CHANGELOG.md`: every request, numbered.
 - `src/core/`: rules without a screen (`engine.ts` picks, `search.ts`, `store.ts`).
 - `src/App.tsx`: every screen. `src/Poster.tsx`, `src/logos.tsx`.
+- `site/`: the server (`worker.js` page, `room.js` Together, `list.js` TMDB).
 - `scripts/build-catalog.mjs` makes `src/data/catalog.json`.

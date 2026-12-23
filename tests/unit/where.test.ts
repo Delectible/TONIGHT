@@ -3,6 +3,7 @@ import {GROUPS, TITLES, elsewhere, region} from '../../src/data';
 import {soloBatch, soloPool} from '../../src/core/engine';
 import {CODES, SERVICES, findOn, guess, isFree, servicesIn} from '../../src/core/where';
 import {defaultPrefs} from '../../src/core/types';
+import {freshen, regions, stamp} from '../../src/data/make';
 import * as room from '../../src/core/room';
 import {search} from '../../src/core/search';
 
@@ -51,4 +52,9 @@ describe('searching for more than a title', () => {
   it('nicknames, initials and numbers', () => { for (const [q, n] of [['svu', 'Law & Order: Special Victims Unit'], ['himym', 'How I Met Your Mother'], ['tlou', 'The Last of Us'], ['got', 'Game of Thrones'], ['rocky 2', 'Rocky II'], ['t2', 'Terminator 2: Judgment Day'], ['spiderman', 'Spider-Man']]) expect(s(q).titles[0]?.name, q).toBe(n); });
   it('forgives a slip, and says what it took it for', () => { expect(s('stuido gibli')).toMatchObject({meant: 'studio ghibli', group: {name: 'Studio Ghibli'}}); expect(s('shutter iland').titles[0].name).toBe('Shutter Island'); expect(s('christoper nolan').people[0].name).toBe('Christopher Nolan'); expect(s('Up').meant).toBe(''); });
   it('no title twice, and groups are real', () => { const r = s('star wars'); for (const t of r.titles) expect(r.group!.titles).not.toContain(t); for (const g of GROUPS) { expect(g.ids.length).toBeGreaterThan(1); expect(new Set(g.ids).size, g.name).toBe(g.ids.length); } });
+});
+it('news since the release: moves and new titles count, for this list only', () => {
+  const list = {checked: 'a', shops: ['S'], groups: [{of: [0]}], titles: [{id: 'tmdb-movie-1', on: {US: '0|||'}}, {id: 'tmdb-movie-2', on: {US: '1|||'}}]} as any, news = {base: 'x', checked: 'b', shops: ['S', 'T'], on: {'movie-2': {AU: '16||1|='}}, added: [{id: 'tmdb-tv-3', on: {}}]} as any;
+  const f = freshen(list, news, 'x'); expect(f.titles.map((t: any) => t.id)).toEqual(['tmdb-movie-1', 'tmdb-movie-2', 'tmdb-tv-3']); expect(f.checked).toBe('b'); expect(regions(f)('AU').titles[1]).toMatchObject({subs: ['Stan'], rent: ['T'], buy: ['T']}); expect(regions(f)('US').titles[1].subs).toEqual([]);
+  expect(freshen(list, news, 'y')).toBe(list); expect(freshen(list, null)).toBe(list); expect(stamp('a')).not.toBe(stamp('b'));
 });

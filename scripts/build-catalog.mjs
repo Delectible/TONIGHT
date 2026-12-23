@@ -3,6 +3,7 @@
 // Everything is matched by id (TMDB -> IMDb -> TVmaze / Wikidata); nothing is searched by name.
 // Answers are cached in data/cache for a day, so a stopped run carries on. FRESH=1 ignores the cache.
 import fs from 'node:fs';import crypto from 'node:crypto';
+import {ASK,COUNTRIES,SERVICES,toTitle,trailersOf,uniq} from '../src/core/tmdb.js';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));const DAY=864e5;
 fs.mkdirSync('data/cache',{recursive:true});
 async function get(url,opt={}){const f='data/cache/'+crypto.createHash('md5').update(url+(opt.body||'')).digest('hex')+'.json';
@@ -13,12 +14,9 @@ async function get(url,opt={}){const f='data/cache/'+crypto.createHash('md5').up
 const auth=process.env.TMDB_TOKEN?{Authorization:'Bearer '+process.env.TMDB_TOKEN}:{};
 const tmdb=(p,q={})=>get('https://api.themoviedb.org/3/'+p+'?'+new URLSearchParams({language:'en-US',...q}),{headers:auth});
 async function pool(items,n,fn){const out=[];let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;out[k]=await fn(items[k])}}));return out}
-const uniq=a=>[...new Set(a)];
 
 // The services, their TMDB / JustWatch provider ids and the countries we follow them in: src/core/services.json.
 // Add-on "channels" don't count as having the service. Its order is the number each service has here: only ever add at the end.
-const SERVICES=JSON.parse(fs.readFileSync('src/core/services.json')),COUNTRIES=['US','AU','GB','CA','NZ','IE'];
-const serviceIn=(id,c)=>SERVICES.findIndex(s=>s.ids.includes(id)&&s.in.includes(c));
 const sets=JSON.parse(fs.readFileSync('data/sets.json')),nicknames=JSON.parse(fs.readFileSync('data/nicknames.json'));
 const STUDIOS=[10342,3,420,9993,128064,41077,6125,521,6704,297,11537,1,3172];
 const seeds=JSON.parse(fs.readFileSync('data/seeds.json'));
@@ -44,7 +42,7 @@ await pool(lists,8,async([kind,q])=>{for(const x of (await tmdb('discover/'+kind
 console.log(want.size,'titles to read');
 
 // 2. Details, all in one call per title
-const read=k=>tmdb(k,{append_to_response:k.startsWith('tv')?'aggregate_credits,alternative_titles,content_ratings,external_ids,keywords,videos,watch/providers':'credits,alternative_titles,release_dates,external_ids,keywords,videos,watch/providers'});
+const read=k=>tmdb(k,{append_to_response:ASK[k.split('/')[0]]});
 const got=await pool([...want.keys()],16,async k=>[k,await read(k)]);
 // The rest of every film series we have a part of, and of the ones our own sets name
 const series=uniq([...got.map(([,d])=>d?.belongs_to_collection?.id),...sets.flatMap(s=>s.collections||[])].filter(Boolean)),parts=[];
@@ -64,20 +62,12 @@ for(const [kind,prop] of [['movie','P4947'],['tv','P4983']]){const ids=[...want.
     const d=await get('https://query.wikidata.org/sparql',{method:'POST',body:new URLSearchParams({query:q}).toString(),headers:{Accept:'application/sparql-results+json','Content-Type':'application/x-www-form-urlencoded'}});
     for(const b of d.results.bindings){const [svc,base]=LINK[b.p.value.split('/').pop()];(links[kind+'/'+b.id.value]??={})[svc]??=base+b.v.value}}}
 
-const G={28:'Action',12:'Adventure',16:'Animation',35:'Comedy',80:'Crime',99:'Documentary',18:'Drama',10751:'Family',14:'Fantasy',36:'History',27:'Horror',10402:'Musical',9648:'Mystery',10749:'Romance',878:'Sci-Fi',53:'Thriller',10759:'Action',10762:'Family',10764:'Reality',10752:'War',37:'Western'};
-const MG={'Science-Fiction':'Sci-Fi',Action:'Action',Adventure:'Adventure',Comedy:'Comedy',Crime:'Crime',Drama:'Drama',Family:'Family',Fantasy:'Fantasy',History:'History',Horror:'Horror',Music:'Musical',Mystery:'Mystery',Romance:'Romance',Sports:'Sports',Thriller:'Thriller',War:'War',Western:'Western'};
-const HOST={'tv.apple.com':'Apple TV','www.netflix.com':'Netflix','www.hulu.com':'Hulu','www.disneyplus.com':'Disney+','www.peacocktv.com':'Peacock','www.paramountplus.com':'Paramount+','www.hbomax.com':'HBO Max','play.hbomax.com':'HBO Max'};
-function moodsFor(g){const h=x=>g.includes(x),dark=h('Horror')||h('Thriller')||h('Crime');return uniq([
-  h('Comedy')&&'Funny',(h('Family')||h('Animation')||h('Romance')||h('Musical')||(h('Comedy')&&!h('Action')))&&!dark&&'Relaxed',
-  (dark||h('Mystery')||h('War'))&&'Suspenseful',(h('Action')||h('Adventure')||h('Sports')||h('Western'))&&'Exciting',
-  (h('Mystery')||h('Documentary')||h('History')||(h('Sci-Fi')&&h('Drama')))&&'Clever'].filter(Boolean))}
 // 5. One trailer per title: the first official one in English that YouTube still has and lets other pages play
 // (its own oEmbed answer: 404 is gone, 401 and 403 mean it can't be shown elsewhere).
 const trailers={};
 await pool(got.filter(([,d])=>d),12,async([k,d])=>{
-  const list=(d.videos?.results||[]).filter(v=>v.site==='YouTube'&&v.iso_639_1==='en'&&/^[\w-]{11}$/.test(v.key)&&(v.type==='Trailer'||v.type==='Teaser'))
-    .map(v=>({...v,rank:(v.type==='Trailer'?0:4)+(v.official?0:2)+(/official.*trailer/i.test(v.name)?0:1)+(/anniversary|re-?release|recut|honest|fan|4k|imax|dub|sign language|described/i.test(v.name)?3:0)})).sort((a,b)=>a.rank-b.rank||a.published_at.localeCompare(b.published_at));
-  for(const v of list.slice(0,4))if(await get('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+v.key),{gone:[400,401,403]})){trailers[k]=v.key;break}});
+  const list=trailersOf(d);
+  for(const v of list.slice(0,4))if(await get('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+v),{gone:[400,401,403]})){trailers[k]=v;break}});
 console.log('trailers',Object.keys(trailers).length);
 const problems=[],out=[],shops=[],groups={},words={};
 const shopNo=n=>{let i=shops.indexOf(n);return i<0?shops.push(n)-1:i},group=(k,name,i)=>(groups[k]??={name,of:[]}).of.push(i);
@@ -85,33 +75,13 @@ for(const [k,d] of got){const s=want.get(k);if(!d){problems.push('gone from TMDB
   const tv=k.startsWith('tv'),m=maze[k],name=tv?d.name:d.title,year=+(tv?d.first_air_date:d.release_date||'').slice(0,4);
   if(s&&Math.abs(year-s.year)>1)problems.push(`year ${s.name} ${s.year} vs ${name} ${year}`);
   if(s&&name.toLowerCase().replace(/[^a-z0-9]/g,'')!==s.name.toLowerCase().replace(/[^a-z0-9]/g,''))problems.push(`name "${s.name}" vs "${name}"`);
-  // Per country "subs|free elsewhere|rent|buy": numbers into SERVICES and into the list of shops
-  const on={};for(const c of COUNTRIES){const o=d['watch/providers']?.results?.[c];if(!o)continue;const all=key=>o[key]||[],inc=[...all('flatrate'),...all('free'),...all('ads')];
-    const subs=uniq(inc.map(p=>serviceIn(p.provider_id,c)).filter(i=>i>=0)),names=l=>uniq(l.map(p=>p.provider_name)).slice(0,5).map(shopNo);
-    const free=names([...all('free'),...all('ads')].filter(p=>serviceIn(p.provider_id,c)<0)).slice(0,3),rent=names(all('rent')).join(),buy=names(all('buy')).join();
-    if(subs.length||free.length||rent||buy)on[c]=[subs.join(),free.join(),rent,buy===rent?'=':buy].join('|')}
-  const subs=Object.values(on).some(v=>v[0]!=='|');
-  const genres=uniq([...d.genres.filter(g=>g.id!==10765).map(g=>G[g.id]).filter(Boolean),...(m?m.genres.map(g=>MG[g]).filter(Boolean):[]),
-    ...((tv?d.keywords.results:d.keywords.keywords).some(w=>/^(sports?|american football|basketball|baseball|boxing|football \(soccer\)|soccer|ice hockey|motorsport|rock climbing|sports documentary)$/i.test(w.name))?['Sports']:[])]);
-  if(tv&&!m&&d.genres.some(g=>g.id===10765))genres.push('Fantasy','Sci-Fi');
-  const minutes=tv?(m?.averageRuntime||m?.runtime||d.episode_run_time?.[0]||d.last_episode_to_air?.runtime||0):d.runtime;
-  if(!d.poster_path||!minutes||!genres.length||!d.overview||!year){problems.push('left out, incomplete: '+name);continue}
-  if(!s&&!subs&&!looked.has(k))continue;
-  // Seasons and how many episodes of each are out (no specials, nothing still to come).
-  const last=tv&&d.last_episode_to_air,seasons=last?d.seasons.filter(x=>x.season_number>0&&x.season_number<=last.season_number&&x.episode_count).sort((a,b)=>a.season_number-b.season_number).map(x=>[x.season_number,x.season_number===last.season_number?Math.min(x.episode_count,last.episode_number):x.episode_count]):[];
-  const crew=tv?(d.aggregate_credits?.crew||[]).map(c=>({name:c.name,jobs:c.jobs.map(j=>j.job),n:c.total_episode_count})).sort((a,b)=>b.n-a.n):d.credits.crew.map(c=>({name:c.name,jobs:[c.job]}));
-  const by=re=>uniq(crew.filter(c=>c.jobs.some(j=>re.test(j))).map(c=>c.name));
-  const cert=tv?d.content_ratings?.results?.find(r=>r.iso_3166_1==='US')?.rating:d.release_dates?.results?.find(r=>r.iso_3166_1==='US')?.release_dates.map(r=>r.certification).find(Boolean);
-  const L={...(links[k]||{})};try{const h=HOST[new URL(m.officialSite).host];if(h&&new URL(m.officialSite).pathname.length>3)L[h]??=m.officialSite}catch{}
-  const latin=x=>x&&/^[\u0000-\u024f\u2010-\u2026]+$/.test(x),flat=x=>x.toLowerCase().replace(/[^a-z0-9]/g,''),alt=d.alternative_titles?.titles||d.alternative_titles?.results||[];
-  const seen=new Set([flat(name)]),aka=[...(nicknames[name]||[]),d.original_title||d.original_name,...alt.filter(a=>COUNTRIES.includes(a.iso_3166_1)).map(a=>a.title)].filter(x=>latin(x)&&x.length<60&&!seen.has(flat(x))&&seen.add(flat(x))).slice(0,(nicknames[name]||[]).length+4);
+  const t=toTitle(k,d,{shopNo,seed:s,maze:m,pages:links[k],trailer:trailers[k],nicknames:nicknames[name]});
+  if(!t){problems.push('left out, incomplete: '+name);continue}
+  if(!s&&!Object.values(t.on).some(v=>v[0]!=='|')&&!looked.has(k))continue;
   if(d.belongs_to_collection)group('c'+d.belongs_to_collection.id,d.belongs_to_collection.name.replace(/ Collection$/,''),out.length);
   if(!tv)for(const c of d.production_companies)group('s'+c.id,c.name,out.length);
   for(const w of (tv?d.keywords.results:d.keywords.keywords))words[w.id]=[...(words[w.id]||[]),out.length];
-  out.push({id:`tmdb-${tv?'tv':'movie'}-${d.id}`,...(s?{legacyId:s.legacyId}:{}),name,type:tv?'TV':'Movie',year,genres,moods:uniq([...(s?s.moods.filter(m=>m!=='Funny'||genres.includes('Comedy')):[]),...moodsFor(genres)]),minutes,
-    about:d.overview.length>230?d.overview.slice(0,230).replace(/\s+\S*$/,'')+'…':d.overview,...(seasons.length?{seasons,...(/^(Ended|Canceled)$/.test(d.status)?{ended:true}:{})}:{}),...(trailers[k]?{trailer:trailers[k]}:{}),cert:cert||'',score:+d.vote_average.toFixed(1),votes:d.vote_count,poster:d.poster_path,...(m?.image?{posterAlt:m.image.medium}:{}),
-    on,...(Object.keys(L).length?{pages:L}:{}),...(aka.length?{aka}:{}),
-    actors:uniq((tv?d.aggregate_credits?.cast||[]:d.credits.cast).map(c=>c.name)).slice(0,10),directors:by(/^(Co-)?Director$/).slice(0,8),producers:uniq([...(d.created_by||[]).map(c=>c.name),...by(/^(Executive |Co-)?Producer$/)]).slice(0,5)})}
+  out.push(t)}
 // Things people search for that aren't one title: film series, studios, and our own sets (data/sets.json)
 const at=x=>{const i=out.findIndex(t=>t.name+' '+t.year===x);if(i<0)problems.push('set: no '+x);return i};
 const listed=[...sets.map(s=>({name:s.name,aka:s.aka,...(s.order?{order:s.order}:{}),of:s.movies?s.movies.map(at).filter(i=>i>=0):s.keyword?words[s.keyword]||[]:s.collections.flatMap(c=>groups['c'+c]?.of||[])})),

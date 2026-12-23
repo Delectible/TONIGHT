@@ -1,0 +1,48 @@
+// What only the site has: the title list as its own file, what changed since, and searching beyond the list.
+import {expect, test as base, type Page} from '@playwright/test';
+import {DATA} from './data';
+const SITE = process.env.LIVE ?? process.env.APP ?? 'http://localhost:8799/';
+const test = base.extend<{errors: string[]}>({errors: [async ({page}, use, info) => { const e: string[] = []; page.on('pageerror', x => e.push(String(x))); page.on('console', m => { if (m.type() === 'error') e.push(m.text()); }); await use(e); if (!info.title.includes('[blocked]')) expect(e).toEqual([]); }, {auto: true}]});
+const find = async (page: Page, q: string) => { const box = page.getByRole('searchbox'); await box.fill(q); await box.press('Enter'); };
+const shot = (page: Page, n: string) => page.screenshot({path: `shots/${test.info().project.name}-site-${n}.png`, fullPage: true});
+const LOST = 'tmdb-tv-3868'; // The Lost Room (2006): real, and too little known for our list
+
+test('a title outside our list: found, whole, saved, and kept in the library', async ({page}) => {
+  expect(DATA.some(t => t.id === LOST)).toBe(false);
+  await page.goto(SITE + '#/search'); await find(page, 'The Lost Room'); const r = page.locator(`[data-title="${LOST}"]`); await expect(r).toBeVisible({timeout: 15_000});
+  await expect(r).toContainText('2006 series'); await expect.poll(() => r.locator('.poster img').evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth), {timeout: 15_000}).toBeGreaterThan(100); await shot(page, 'beyond');
+  await r.getByRole('button', {name: 'Save'}).click(); await page.goto(SITE + '#/library'); const saved = page.locator(`[data-shelf=saved] [data-title="${LOST}"]`); await expect(saved).toContainText('The Lost Room');
+  await page.reload(); await expect(saved).toBeVisible();
+  // And along with the library to another device.
+  await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', {value: {writeText: (t: string) => { (window as any).link = t; return Promise.resolve(); }}}); }); await page.getByRole('button', {name: 'Copy the link'}).click();
+  const link = await page.evaluate(() => (window as any).link as string); await page.evaluate(() => localStorage.clear()); await page.goto('about:blank'); await page.goto(SITE + link.slice(link.indexOf('#'))); await page.getByRole('button', {name: 'Bring it here'}).click(); await expect(saved).toContainText('The Lost Room');
+  await saved.getByRole('button', {name: 'Watched'}).click(); await expect(page.locator(`[data-shelf=watched] [data-title="${LOST}"]`)).toBeVisible();
+});
+test('another language finds our own title; nonsense finds nothing, and says so', async ({page}) => {
+  await page.goto(SITE + '#/search'); await find(page, '千と千尋の神隠し'); await expect(page.locator('[data-title="tmdb-movie-129"]')).toContainText('Spirited Away', {timeout: 15_000});
+  await find(page, 'qqzzxxkkjj'); await expect(page.getByText('not even on TMDB')).toBeVisible({timeout: 15_000});
+});
+test('the list is asked for once; the next visit has it already', async ({page}) => {
+  await page.goto(SITE); await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+  await page.goto('about:blank'); await page.goto(SITE); await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+  const [list] = await page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.includes('/list/')).map(e => (e as PerformanceResourceTiming).transferSize)); expect(list).toBe(0);
+});
+test('what changed since the release counts: a move to another service, and a new title', async ({page}) => {
+  const t = DATA.find(t => t.name === 'The Bear')!; let base = ''; page.on('request', r => { base ||= r.url().match(/list\/(\w+)\.json/)?.[1] ?? ''; }); await page.goto(SITE); await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+  const fresh = {...JSON.parse(JSON.stringify(t)), id: 'tmdb-tv-999999999', name: 'Brand New Series', on: {US: '0|||'}}; delete fresh.links;
+  await page.route('**/api/news', r => r.fulfill({json: {base, checked: '2030-01-02', shops: ['Shop'], on: {[t.id.slice(5)]: {US: '6||0|='}}, added: [fresh]}}));
+  await page.reload(); await expect(page.locator('footer')).toContainText('January 2, 2030'); await page.goto(SITE + '#/search?q=The%20Bear'); const r = page.locator(`[data-title="${t.id}"]`).first();
+  await expect(r.locator('[data-logo="Peacock"]')).toBeVisible(); await expect(r.locator('[data-logo="Hulu"]')).toHaveCount(0); await find(page, 'Brand New Series'); await expect(page.locator('[data-title="tmdb-tv-999999999"]')).toBeVisible();
+});
+test('news for another release is ignored, and slow or broken news holds nothing up [blocked]', async ({page}) => {
+  await page.route('**/api/news', r => r.fulfill({json: {base: 'other', checked: '2030-01-02', shops: [], on: {}, added: []}})); await page.goto(SITE); await expect(page.locator('footer')).not.toContainText('2030');
+  await page.unroute('**/api/news'); await page.route('**/api/news', r => r.fulfill({status: 500, body: 'x'})); await page.reload(); await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+});
+test('no list: says so and offers to try again; no TMDB: our own titles still show [blocked]', async ({page}) => {
+  await page.route('**/list/*', r => r.abort()); await page.goto(SITE); await expect(page.getByText('The titles didn’t load')).toBeVisible(); await shot(page, 'nolist'); await page.unroute('**/list/*'); await page.getByRole('link', {name: 'Try again'}).click(); await expect(page.getByRole('heading', {level: 1})).toBeVisible();
+  await page.route('**/api/look*', r => r.fulfill({status: 502, json: {error: 'TMDB isn’t answering right now.'}})); await page.goto(SITE + '#/search?q=Severance'); await expect(page.locator('[data-title="tmdb-tv-95396"]')).toBeVisible(); await expect(page.getByText('TMDB isn’t answering right now.')).toBeVisible();
+});
+test('the server keeps the key to itself and refuses nonsense', async ({request}) => {
+  const get = (p: string) => request.get(SITE + p); expect((await get('api/look?q=a')).status()).toBe(400); expect((await get('api/look?q=' + 'a'.repeat(81))).status()).toBe(400); expect((await get('api/look')).status()).toBe(400); expect((await request.post(SITE + 'api/look?q=abc')).status()).toBe(405);
+  const old = await get('list/old.json'); expect(old.status()).toBe(200); expect(old.headers()['cache-control']).toContain('no-store'); for (const p of ['api/news', 'api/look?q=lost+room']) expect(await (await get(p)).text()).not.toMatch(/Bearer|TMDB_TOKEN|api_key/i);
+});

@@ -1,15 +1,17 @@
 // One room = one Durable Object: every tap on either phone goes through here, one at a time. Rules: src/core/room.ts.
 import {DurableObject} from 'cloudflare:workers';
-// Only what the rules need of each title (scripts/server-list.mjs): the page already carries the whole list, and a Worker has a size limit.
-import raw from './list.json';
-import {regions} from '../src/data/make.ts';
+import {base, theList} from './list.js';
+import {freshen, regions} from '../src/data/make.ts';
 import * as rules from '../src/core/room.ts';
 
-const region = regions(raw), {byId} = region('US');
+let made; // The list per country, for as long as this server runs.
+/** Only titles every phone knows: new ones since the release stay out of it. */
+const listOf = async env => { const news = await theList(env).news(), key = news?.checked ?? ''; if (made?.key !== key) made = {key, region: regions(freshen(base(), news && {...news, added: []}))}; return made.region; };
 const DAY = 86_400_000;
 export class Room extends DurableObject {
   async run(action, body, key) {
     try {
+      const region = this.region ??= await listOf(this.env), {byId} = region('US');
       let room = await this.ctx.storage.get('room'), who;
       if (action === 'open') {
         if (room) throw new rules.Refused(409, 'Try again.');
