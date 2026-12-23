@@ -55,6 +55,13 @@ set it in the dashboard; never a plain variable of that name, it would replace i
   questions on (Playwright starts both). Start the refresh by hand with
   `curl 'localhost:8799/__scheduled?cron=x'`.
 
+## Inside the Dingo Digital app
+dingodigital.app may show the site in a frame (`frame-ancestors` in
+`site/worker.js`), nobody else. When framed, `index.html` posts
+`{type:'page-colour'}` for the strips behind the phone's bars. A link out must
+have `target="_blank"`, or it loads inside the frame. Copy, Share and trailers
+need the frame's `allow` to pass them on.
+
 ## Search (`search.ts`)
 Titles by name, other names (TMDB, `data/nicknames.json`), initials (HIMYM) and
 numbers (Rocky 2). Groups: film series, studios with five titles or more, our sets.

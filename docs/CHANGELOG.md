@@ -63,3 +63,4 @@
    visits download far less.
 35. [x] -> 0.15.0, 2026-12-23. Rentals, off by default: one of three picks may
    be a title to rent, and says so.
+37. [~] 0.15.1. Opens inside the Dingo Digital app, and in no other page.

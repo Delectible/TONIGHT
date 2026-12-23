@@ -50,3 +50,22 @@ test('another screen asked for the instant the page appears is the one you get',
   await page.addInitScript(() => { new MutationObserver((_, o) => { if (document.querySelector('nav')) { o.disconnect(); location.hash = '#/services'; } }).observe(document, {childList: true, subtree: true}); });
   await page.goto(SITE); await expect(page.getByLabel('Watching in')).toBeVisible({timeout: 10_000});
 });
+// A page at another address with ours in a frame. The browser itself decides whether that's allowed.
+async function framed(page: Page, home: string) {
+  if (SITE.startsWith('http://localhost')) await page.context().grantPermissions(['local-network-access'], {origin: home}); // or the browser keeps a local page out of a public one
+  await page.route(home + '/', r => r.fulfill({contentType: 'text/html', body: `<body style="margin:0"><script>window.said=[];addEventListener('message',e=>said.push([e.origin,e.data]))</script><iframe allow="clipboard-write; web-share; autoplay; fullscreen; encrypted-media; picture-in-picture" style="border:0;width:100vw;height:100vh" src="${SITE}"></iframe>`}));
+  await page.goto(home + '/'); return page.frameLocator('iframe');
+}
+test('inside the Dingo Digital app: it opens, tells its colour, and Back, picks, Together and links out work', async ({page, context}) => {
+  const f = await framed(page, 'https://dingodigital.app'); await expect(f.getByRole('heading', {level: 1})).toBeVisible({timeout: 15_000});
+  expect(await page.evaluate(() => (window as any).said)).toEqual([[new URL(SITE).origin, {type: 'page-colour', colour: '#1b1130'}]]);
+  await f.getByRole('link', {name: 'Services', exact: true}).click(); await f.locator('[data-service="Netflix"]').click(); await expect(f.locator('[data-service="Netflix"]')).toHaveAttribute('aria-pressed', 'true');
+  await f.getByRole('link', {name: 'Home', exact: true}).click(); await f.getByRole('button', {name: /Just Me/}).click(); await f.getByRole('button', {name: 'Find my picks'}).click(); await expect(f.locator('.card')).toHaveCount(3);
+  await page.evaluate(() => history.back()); await expect(f.getByRole('button', {name: 'Find my picks'})).toBeVisible(); await page.evaluate(() => history.back()); await expect(f.getByRole('heading', {level: 1})).toBeVisible(); expect(page.url()).toBe('https://dingodigital.app/');
+  await f.getByRole('button', {name: /Together/}).click(); await f.getByRole('button', {name: /Two phones/}).click(); expect(await f.getByLabel('Link to join').inputValue()).toMatch(new RegExp('^' + new URL(SITE).origin + '/#/join/[a-z2-9]{12}$'));
+  for (const q of ['#/search', '#/library', '#/services', '#/']) { await f.locator('html').evaluate((_, h) => { location.hash = h; }, q); await expect(f.locator('footer')).toBeVisible(); expect(await f.locator('a[href^="http"]:not([target=_blank])').evaluateAll(l => l.filter(a => (a as HTMLAnchorElement).origin !== location.origin).length)).toBe(0); }
+  await context.route(/themoviedb\.org/, r => r.fulfill({contentType: 'text/html', body: 'ok'})); const [tab] = await Promise.all([context.waitForEvent('page'), f.locator('footer').getByRole('link', {name: 'TMDB'}).click()]); await tab.close(); await expect(f.getByRole('heading', {level: 1})).toBeVisible();
+});
+test('inside any other page it does not open [blocked]', async ({page}) => {
+  const why: string[] = []; page.on('console', m => why.push(m.text())); const f = await framed(page, 'https://example.com'); await page.waitForTimeout(3000); await expect(f.getByRole('navigation', {name: 'Main'})).toHaveCount(0); expect(await page.evaluate(() => (window as any).said)).toEqual([]); expect(why.join()).toContain('frame-ancestors');
+});
