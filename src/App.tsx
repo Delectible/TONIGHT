@@ -11,7 +11,8 @@ import {advance, next, place, start as begin} from './core/series';
 import {askAbout, entry, heart, known, load, loadSession, nightOf, offer, save, saveSession, tonight, type Opened, type Saved, type Session} from './core/store';
 import {AGES, FAVORITES, GENRES, ageOk, defaultPrefs, type Entry, type Known, type Prefs, type Status, type Title} from './core/types';
 import {Poster} from './Poster';
-import {Answers, Choice, Country, Heart, Hearts, Marks, Meta, Questions, Rental, Where, go, kind, type Light, type MarkProps} from './bits';
+import {Answers, Choice, Country, Heart, Hearts, Marks, Found, Meta, Questions, Rental, Where, go, kind, type Light, type MarkProps} from './bits';
+import {CinemaPage, CinemaRow} from './Cinema';
 import {Duo, How, HOSTED, Join, myRoom} from './Duo';
 import {Logo} from './logos';
 import {Icon, Mark, type IconName} from './icons';
@@ -81,6 +82,7 @@ export function App() {
   if (path === 'services') page = <Services country={country} move={move} on={services} toggle={toggle} age={saved.age} setAge={age => setSaved(s => ({...s, age}))} rent={!!saved.rent} setRent={rent => setSaved(s => ({...s, rent}))} next={session && !session.now.length ? () => go(session.mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : undefined} />;
   else if (path === 'library') page = <LibraryPage services={services} library={library} mark={mark} link={bringLink(saved)} />;
   else if (path.startsWith('like/')) page = <MoreLike id={'tmdb-' + path.slice(5)} titles={titles} pool={pool} loved={loved} rent={!!saved.rent} services={services} light={shine} spot={spot} library={library} mark={mark} />;
+  else if (path === 'cinema' || path.startsWith('cinema/')) page = <CinemaPage age={saved.age} at={path.slice(7)} services={services} library={library} mark={mark} />;
   else if (path === 'favorites') page = <Favorites pool={pool} library={library} use={() => { setSession(session?.mode === 'solo' ? {...session, a: {...session.a, mood: FAVORITES}, shown: [], now: []} : {mode: 'solo', a: {...defaultPrefs(), mood: FAVORITES}, b: defaultPrefs(), shown: [], now: []}); go(services.length ? 'me' : 'services'); }} />;
   else if (path.startsWith('bring/')) page = <Bring text={path.slice(6)} take={b => setSaved(s => merge(s, b))} />;
   else if (path === 'search') page = <SearchPage titles={titles} query={at.query} services={services} library={library} mark={mark} />;
@@ -91,7 +93,7 @@ export function App() {
   else if (session && path === 'together') page = <Questions key="a" couple title="You first. What’s the mood?" sub="Answer for yourself, then hand over. You don’t have to agree." prefs={session.a} set={p => setPrefs('a', p)} hearts button="Next: hand over" next={() => go('together/partner')} />;
   else if (session && path === 'together/partner') page = <Questions key="b" couple title="Now your partner." sub="Pass the device over. What are they in the mood for?" prefs={session.b} set={p => setPrefs('b', p)} button="Find our match" next={() => deal({...session, shown: [], turns: false})} />;
   else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results titles={titles} rent={!!saved.rent} pool={pool} loved={loved} age={saved.age} light={shine} spot={spot} session={session} services={services} library={library} mark={mark} batchFor={batchFor} deal={deal} />;
-  else page = <Home pool={pool} light={shine} services={services} start={start} library={library} mark={mark} ask={askAbout(saved)} how={how} moved={MOVED ? (services.length || Object.keys({...library, ...loves}).length ? bringLink(saved) : HOME) : ''} />;
+  else page = <Home age={saved.age} pool={pool} light={shine} services={services} start={start} library={library} mark={mark} ask={askAbout(saved)} how={how} moved={MOVED ? (services.length || Object.keys({...library, ...loves}).length ? bringLink(saved) : HOME) : ''} />;
 
   const TABS: [string, string, IconName][] = [['', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['services', 'Services', 'services']];
   const tab = TABS.findIndex(([p]) => p === path), glowing = !path || path.endsWith('picks') || path === 'duo' || path.startsWith('like/');
@@ -102,7 +104,7 @@ export function App() {
     {!stored && <p class="note" role="alert">This browser isn’t letting TONIGHT save, so your library will be gone when you close it. Private browsing does this.</p>}
     <main key={path} class={side.current}><Country.Provider value={country}><Hearts.Provider value={{loves, love, opened}}>{page}</Hearts.Provider></Country.Provider></main>
     <footer>Where to watch in {COUNTRIES[country].the}: checked {CHECKED}, from <a href={`https://www.justwatch.com/${COUNTRIES[country].watch}`} target="_blank" rel="noopener noreferrer">JustWatch</a> through TMDB. Things move, so check before you settle in.<br />
-      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.15, a prototype</footer>
+      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.16, a prototype</footer>
   </div>;
 }
 
@@ -120,7 +122,7 @@ function hero(pool: Title[], services: string[]) {
   const day = Math.floor(Date.now() / 86_400_000);
   return mine.length < 3 ? [] : [0, 1, 2].map(i => mine[(day * 7 + i * Math.floor(mine.length / 3)) % mine.length]);
 }
-function Home({pool, services, start, light, moved, library, mark, ask, how}: {ask: Opened | null; how: (o: Opened, was: 'loved' | 'fine' | 'no') => void; pool: Title[]; services: string[]; start: (m: Session['mode']) => void; light: Light; moved: string} & MarkProps) {
+function Home({age, pool, services, start, light, moved, library, mark, ask, how}: {age: number; ask: Opened | null; how: (o: Opened, was: 'loved' | 'fine' | 'no') => void; pool: Title[]; services: string[]; start: (m: Session['mode']) => void; light: Light; moved: string} & MarkProps) {
   const three = useMemo(() => hero(pool, services), [pool, services]);
   useEffect(() => light(three.map(t => t.poster), 1), [three]);
   const going = watching(library).filter(([id, e]) => next(byId.get(id), e)).slice(0, 3);
@@ -135,6 +137,7 @@ function Home({pool, services, start, light, moved, library, mark, ask, how}: {a
     {myRoom() && <a class="resume" href="#/duo"><Icon name="two" />You’re picking together on two phones. <b>Go back to it</b></a>}
     {going.length > 0 && <section class="going"><h3>Carry on</h3>{going.map(([id, e]) => <Going key={id} id={id} e={e} mark={mark} services={services} />)}</section>}
     <SearchBox />
+    <CinemaRow age={age} library={library} />
     <section class="have"><h3>Your services in {COUNTRIES[useContext(Country)].the}</h3>{services.length
       ? <div class="logos">{services.map(s => <Logo key={s} name={s} />)}<a href="#/services">Change</a></div>
       : <p class="hint">None chosen yet. <a href="#/services">Choose your services</a></p>}</section></>;
@@ -267,7 +270,6 @@ function LibraryPage({library, mark, services, link}: MarkProps & {services: str
     {Object.keys({...library, ...loves}).length > 0 && <section class="shelf"><h3>On another device</h3><p class="hint">The link holds a copy of this library. Anyone you give it to can see it.</p><div class="row"><button class="quiet flat" onClick={copy}>Copy the link</button><span role="status" class="hint">{sent}{sent.endsWith(':') && <> <a href={link}>your library</a></>}</span></div></section>}</>;
 }
 
-const DID: Record<Role, string> = {actor: 'Actor', director: 'Director', producer: 'Producer'};
 const near = (name: string, query: string) => plain(name).startsWith(plain(query));
 /** Beyond our list: the server asks TMDB. Only on the site; the downloaded page has no server. */
 function useFurther(query: string, titles: Title[]): {state: string; titles: Title[]} {
@@ -288,8 +290,7 @@ function useFurther(query: string, titles: Title[]): {state: string; titles: Tit
 }
 function SearchPage({titles, query, services, ...m}: {titles: Title[]; query: string; services: string[]} & MarkProps) {
   const r = useMemo(() => search(titles, query, GROUPS), [titles, query]), [all, setAll] = useState(''), further = useFurther(query, titles);
-  const row = (t: Title, roles?: Role[]) => <article key={t.id} class="result" data-title={t.id}><Poster title={t} /><div><div class="name"><h3>{t.name}</h3><Heart t={t} /></div><Meta t={t} />{roles && <p class="role">{roles.map(x => DID[x]).join(', ')}</p>}
-    {!roles && <p class="meta">{t.directors.length > 0 && <>Directed by {t.directors.slice(0, 2).join(', ')}. </>}With {t.actors.slice(0, 3).join(', ')}.</p>}<Where title={t} services={services} /><Marks title={t} {...m} /></div></article>;
+  const row = (t: Title, roles?: Role[]) => <Found key={t.id} t={t} roles={roles} services={services} {...m} />;
   const shownIds = new Set([...(r.group?.titles ?? []), ...r.titles].map(t => t.id)), beyond = further.titles.filter(t => !shownIds.has(t.id));
   const none = query && further.state !== 'busy' && !beyond.length && !r.group && !r.titles.length && !r.people.length, find = (q: string) => '#/search?q=' + encodeURIComponent(q), shown = all === query ? 200 : 12;
   return <><h2 tabIndex={-1}>Search</h2><SearchBox key={query} query={query} />

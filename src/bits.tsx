@@ -2,7 +2,8 @@
 import {createContext, type ComponentChildren} from 'preact';
 import {useContext, useLayoutEffect, useMemo, useRef, useState} from 'preact/hooks';
 import {byId, elsewhere, region} from './data';
-import {search} from './core/search';
+import {search, type Role} from './core/search';
+import {word} from './core/cinema';
 import {Poster} from './Poster';
 import {COUNTRIES, findOn, isFree, type Code} from './core/where';
 import type {load} from './core/store';
@@ -89,7 +90,7 @@ export function Marks({title, library, mark}: {title: Title} & MarkProps) {
       aria-label={s === 'watching' && st === s ? `Watching: ${short(title, e)}. Change it in your library` : undefined}><Icon name={s} />{st !== s ? off : on || short(title, e)}</button>)}</div>;
 }
 const listed = (l: string[]) => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
-export function Where({title: t, services, shared}: {title: Title; services: string[]; shared?: boolean}) {
+export function Where({title: t, services, shared, cinema}: {title: Title; services: string[]; shared?: boolean; cinema?: string}) {
   const {opened} = useContext(Hearts), c = useContext(Country), {the} = COUNTRIES[c];
   const mine = t.subs.filter(s => services.includes(s)), rest = t.subs.filter(s => !services.includes(s)), paid = rest.filter(s => !isFree(s)), free = rest.filter(isFree);
   const shops = ([['Free', t.free], ['Rent', t.rent], ['Buy', t.buy]] as [string, string[]][]).filter(([, l]) => l.length), others = t.subs.length ? [] : elsewhere(t, c).map(k => COUNTRIES[k].the);
@@ -99,10 +100,17 @@ export function Where({title: t, services, shared}: {title: Title; services: str
   return <div class="where"><div class="ways-in"><Trailer t={t} />{!shared && byId.has(t.id) && <a class="chip alike-link" href={'#/like/' + t.id.replace('tmdb-', '')} aria-label={`More like ${t.name}`}><Icon name="like" />More like this</a>}</div>
     {row(shared ? 'Included tonight with' : mine.every(isFree) ? 'Free on your services' : 'Included with your services', mine)}
     {row(mine.length ? 'Also included with' : 'Included with a subscription to', paid)}{row(mine.length ? 'Also free on' : 'Free on', free)}
-    {!t.subs.length && <p class="hint nowhere">{shops.length ? `Not on a streaming service we follow in ${the}.` : `Not available in ${the} right now, to stream, rent or buy.`}{others.length > 0 && ` You can stream it in ${listed(others)}.`}</p>}
+    {cinema && <div class="playing"><h4>In {word(c)}</h4><p><b>{cinema}</b> <a href={'https://www.google.com/search?q=' + encodeURIComponent(`${t.name} showtimes`)} target="_blank" rel="noopener noreferrer" aria-label={`Search Google for showtimes of ${t.name}`}>Search Google for showtimes</a></p></div>}
+    {!t.subs.length && !cinema && <p class="hint nowhere">{shops.length ? `Not on a streaming service we follow in ${the}.` : `Not available in ${the} right now, to stream, rent or buy.`}{others.length > 0 && ` You can stream it in ${listed(others)}.`}</p>}
     {(shops.length > 0 || t.subs.length > 0) && <details><summary>{shops.length ? shops.map(r => r[0]).join(', ').replace(/, ([^,]*)$/, ' or $1').toLowerCase().replace(/^./, c => c.toUpperCase()) : 'More'}</summary>{shops.map(([n, l]) => <p key={n}><b>{n}</b> {l.join(', ')}</p>)}
       <a href={`https://www.themoviedb.org/${t.type === 'TV' ? 'tv' : 'movie'}/${t.id.split('-').pop()}/watch?locale=${c}`} target="_blank" rel="noopener noreferrer">Every listing in {the}</a></details>}</div>;
 }
 /** A pick you'd have to rent has to say so. */
 export const Rental = ({t, services}: {t: Title; services: string[]}) => services.length > 0 && t.rent.length > 0 && !t.subs.some(s => services.includes(s)) ? <p class="rental"><b>To rent, for an extra cost.</b> Not included with your services. On {listed(t.rent.slice(0, 3))}.</p> : null;
 export const Meta = ({t}: {t: Title}) => <p class="meta">{t.year} {kind(t)}{t.minutes > 0 && <>, {time(t.minutes)}{t.type === 'TV' ? ' an episode' : ''}</>}{t.cert && <> <span class="cert">{t.cert}</span></>}</p>;
+const DID: Record<Role, string> = {actor: 'Actor', director: 'Director', producer: 'Producer'};
+/** One title in a list, with everything about it. `cinema`: since when, for one that's playing. */
+export function Found({t, roles, services, cinema, ...m}: {t: Title; roles?: Role[]; services: string[]; cinema?: string} & MarkProps) {
+  return <article class="result" data-title={t.id}><Poster title={t} /><div><div class="name"><h3>{t.name}</h3><Heart t={t} /></div><Meta t={t} />{roles && <p class="role">{roles.map(x => DID[x]).join(', ')}</p>}
+    {!roles && <p class="meta">{t.directors.length > 0 && <>Directed by {t.directors.slice(0, 2).join(', ')}. </>}{t.actors.length > 0 && `With ${t.actors.slice(0, 3).join(', ')}.`}</p>}{cinema && t.about && <p class="about">{t.about}</p>}<Where title={t} services={services} cinema={cinema} /><Marks title={t} {...m} /></div></article>;
+}

@@ -55,6 +55,19 @@ set it in the dashboard; never a plain variable of that name, it would replace i
   questions on (Playwright starts both). Start the refresh by hand with
   `curl 'localhost:8799/__scheduled?cron=x'`.
 
+## In cinemas now (`/api/cinema?in=US`, `Cinema.tsx`, `cinema.ts`)
+- Asked per country when someone looks, kept half a day by the server, apart from
+  the list: a release doesn't empty it. An older one (up to a week) is shown once
+  more while a new one is made. No schedule.
+- TMDB's "now playing" mixes in re-releases, streaming premieres and next week's
+  movies. We go by a movie's first day in cinemas in that country (everywhere
+  before a few), six weeks back and one ahead. On a service there: left out.
+- Fourteen movies at most, because of the 50 questions per turn.
+- No showtimes at the source: a link that says it searches Google.
+- They aren't in the list, so never in the picks. The age limit counts (US
+  ratings; unrated is left out). The downloaded file has no row.
+- **After every build, start `wrangler dev` again:** it keeps serving the old page.
+
 ## Search (`search.ts`)
 Titles by name, other names (TMDB, `data/nicknames.json`), initials (HIMYM) and
 numbers (Rocky 2). Groups: film series, studios with five titles or more, our sets.

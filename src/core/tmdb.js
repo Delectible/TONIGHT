@@ -45,3 +45,5 @@ export function toTitle(k,d,{shopNo,seed:s,maze:m,pages,trailer,nicknames=[],loo
     about:d.overview.length>230?d.overview.slice(0,230).replace(/\s+\S*$/,'')+'…':d.overview,...(seasons.length?{seasons,...(/^(Ended|Canceled)$/.test(d.status)?{ended:true}:{})}:{}),...(trailer?{trailer}:{}),...(words.length?{words}:{}),cert:cert||'',score:+d.vote_average.toFixed(1),votes:d.vote_count,poster:d.poster_path,...(m?.image?{posterAlt:m.image.medium}:{}),
     on,...(Object.keys(L).length?{pages:L}:{}),...(aka.length?{aka}:{}),
     actors:uniq((tv?d.aggregate_credits?.cast||[]:d.credits.cast).map(c=>c.name)).slice(0,10),directors:by(/^(Co-)?Director$/).slice(0,8),producers:uniq([...(d.created_by||[]).map(c=>c.name),...by(/^(Executive |Co-)?Producer$/)]).slice(0,5)}}
+/** The day a movie first opened in cinemas there: everywhere (3) before a few cinemas (2). A re-release doesn't count as new. */
+export function opensIn(d,c){const l=(d.release_dates?.results?.find(r=>r.iso_3166_1===c)?.release_dates||[]),first=type=>l.filter(r=>r.type===type).map(r=>r.release_date.slice(0,10)).sort()[0];return first(3)??first(2)}

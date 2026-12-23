@@ -43,6 +43,7 @@ test('a library travels by link; what’s there stays; a broken link says so', a
   await page.goto(APP + hash.slice(0, 30)); await expect(page.getByRole('heading', {name: 'This link isn’t whole.'})).toBeVisible();
 });
 test('the old address offers to take the library to the new one', async ({page}) => {
+  await page.route('**/api/cinema*', r => r.fulfill({json: {at: 1, shops: [], titles: []}})); // this page is put at the live address, which may be a release behind
   for (const h of ['tonight.darkroomcamera.app', 'tonight.dingodigital.app']) await page.route(`https://${h}/`, r => r.fulfill({contentType: 'text/html', body: HTML}));
   // A phone that already has a library at the new address: one title only there, and a newer mark for one that's in both.
   const film = T.find(t => t.type === 'Movie')!, now = Date.now();

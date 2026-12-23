@@ -3,8 +3,9 @@
 import {DurableObject} from 'cloudflare:workers';
 import text from './list.txt';
 import ids from './ids.txt';
-import {ASK, COUNTRIES, SERVICES, offers, toTitle, trailersOf, uniq} from '../src/core/tmdb.js';
+import {ASK, COUNTRIES, SERVICES, offers, opensIn, toTitle, trailersOf, uniq} from '../src/core/tmdb.js';
 import {freshen, stamp} from '../src/data/make.ts';
+import {when} from '../src/core/cinema.ts';
 
 /** Which list this is: phones keep it under this name until a release brings another. */
 export const BASE = stamp(text);
@@ -21,10 +22,10 @@ export class List extends DurableObject {
     }
   }
   /** A whole title, as in the list. The first of its two best trailers that YouTube still lets other pages play. */
-  async title(k, shopNo, loose) {
+  async title(k, shopNo, loose, also) {
     const d = await this.ask(k, {append_to_response: ASK[k.split('/')[0]]}); if (!d) return null;
     let trailer; for (const v of trailersOf(d).slice(0, 2)) if (!trailer && (await fetch(`${this.env.YOUTUBE ?? 'https://www.youtube.com'}/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + v)}`, {signal: AbortSignal.timeout(4000)}).catch(() => null))?.ok) trailer = v;
-    return toTitle(k, d, {shopNo, trailer, loose});
+    const t = toTitle(k, d, {shopNo, trailer, loose}); return t && also ? {...t, ...also(d)} : t;
   }
 
   /** Anything TMDB finds for these words: titles from our list by id, up to eight others whole. */
@@ -33,6 +34,26 @@ export class List extends DurableObject {
     const shops = [], shopNo = n => { const i = shops.indexOf(n); return i < 0 ? shops.push(n) - 1 : i; };
     const titles = await Promise.all(found.filter(k => !known(k)).slice(0, 8).map(k => this.title(k, shopNo, true).catch(() => null)));
     return JSON.stringify({known: found.filter(known).map(k => 'tmdb-' + k.replace('/', '-')), shops, titles: titles.filter(Boolean)});
+  }
+
+  /** What's in cinemas there. Kept half a day; after that the kept one is given once more while a new one is made. Apart from the list, so a release doesn't empty it. */
+  async cinema(c) {
+    const kept = await this.ctx.storage.get('cinema:' + c), age = kept ? Date.now() - kept.at : Infinity;
+    if (age < DAY / 2) return kept;
+    const next = (this.making ??= {})[c] ??= this.playing(c).finally(() => { delete this.making[c]; });
+    if (age > 7 * DAY) return next;
+    this.ctx.waitUntil(next.catch(() => {})); return kept;
+  }
+  async playing(c) {
+    // Fourteen at most: a free account may ask 50 things per turn, and each takes up to three.
+    const now = new Date().toISOString().slice(0, 10), pages = await Promise.all([1, 2].map(page => this.ask('movie/now_playing', {region: c, page})));
+    const found = uniq(pages.flatMap(p => p?.results ?? []).filter(x => !x.adult && x.poster_path && when(x.release_date, now)).map(x => 'movie/' + x.id)).slice(0, 14);
+    const shops = [], shopNo = n => { const i = shops.indexOf(n); return i < 0 ? shops.push(n) - 1 : i; };
+    const all = (await Promise.all(found.map(k => this.title(k, shopNo, true, d => ({opens: opensIn(d, c)})).catch(() => null)))).filter(Boolean);
+    if (!all.length) throw new Error('Nothing in cinemas in ' + c);
+    // Already on a service there: that's an evening at home, and the picks have it.
+    const list = {at: Date.now(), shops, titles: all.filter(t => when(t.opens, now) && !(t.on[c] ?? '|').split('|')[0])};
+    await this.ctx.storage.put('cinema:' + c, list); return list;
   }
 
   /** What changed since the release: where titles are now, and new ones. Null when nothing was refreshed for this list yet. */
@@ -78,13 +99,17 @@ export class List extends DurableObject {
 
 const reply = (status, body, keep) => new Response(typeof body === 'string' ? body : JSON.stringify(body), {status, headers: {'Content-Type': 'application/json', 'Cache-Control': keep ? 'public, max-age=' + keep : 'no-store', 'X-Content-Type-Options': 'nosniff'}});
 export const theList = env => env.LIST.get(env.LIST.idFromName('list'));
-/** GET /list/<name>.json the list; /api/news what changed since; /api/state how the refresh went; /api/look?q= beyond the list. */
+/** GET /list/<name>.json the list; /api/news what changed since; /api/state how the refresh went; /api/cinema?in=US what's in cinemas; /api/look?q= beyond the list. */
 export async function lists(request, env, ctx) {
   const {pathname, searchParams, origin} = new URL(request.url); if (request.method !== 'GET') return reply(405, {error: 'Not allowed.'});
   // A page from just before a release may ask for the list before: it gets this one, but doesn't keep it.
   if (pathname.startsWith('/list/')) return new Response(text, {headers: {'Content-Type': 'application/json', 'Cache-Control': pathname === `/list/${BASE}.json` ? 'public, max-age=31536000, immutable' : 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex'}});
   if (pathname === '/api/news') { const n = await theList(env).news(); return reply(200, n ?? {base: ''}, 600); }
   if (pathname === '/api/state') return reply(200, await theList(env).state());
+  if (pathname === '/api/cinema') {
+    const c = searchParams.get('in'); if (!COUNTRIES.includes(c)) return reply(400, {error: 'We don’t know that country.'});
+    try { return reply(200, await theList(env).cinema(c), 3600); } catch { return reply(502, {error: 'TMDB isn’t answering right now.'}); }
+  }
   const q = (searchParams.get('q') ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(); if (q.length < 2 || q.length > 80) return reply(400, {error: 'Type 2 to 80 letters.'});
   const key = new Request(origin + '/api/look?q=' + encodeURIComponent(q)), kept = await caches.default.match(key); if (kept) return kept;
   if (!(await env.LOOKS.limit({key: request.headers.get('CF-Connecting-IP') ?? 'local'})).success) return reply(429, {error: 'That’s a lot of searches. Wait a minute.'});
