@@ -117,7 +117,7 @@ test('save, watched and not-for-me: cards hold still, survive reload, leave the 
   const before = await cards(page); await page.getByRole('button', {name: 'Three more'}).click(); await expect.poll(async () => (await cards(page))[0]).not.toBe(before[0]); const now = await cards(page);
   const mark = (i: number, m: string) => page.locator('.card').nth(i).locator(`[data-mark=${m}]`).click();
   await mark(0, 'saved'); await mark(1, 'watched'); await mark(2, 'skip'); expect(await cards(page)).toEqual(now);
-  await page.reload(); expect(await cards(page)).toEqual(now); await coversReal(page);
+  await page.reload(); await expect.poll(() => cards(page)).toEqual(now); await coversReal(page);
   await page.getByRole('link', {name: 'Library'}).click();
   for (const [i, s] of ['saved', 'watched', 'skip'].entries()) await expect(page.locator(`[data-shelf=${s}] [data-title="${now[i]}"]`)).toBeVisible();
   await coversReal(page); await noSideScroll(page); await shot(page, 'library');
