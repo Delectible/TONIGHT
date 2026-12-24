@@ -41,6 +41,6 @@ test('a movie: It was fine means watched without a heart; Didn’t watch means n
   await seed(page, {opened}); await page.getByRole('button', {name: 'Didn’t watch'}).click(); const b = await stored(page); expect(b.library).toEqual({}); expect(b.opened).toBeUndefined();
 });
 test('Together never offers favorites as a mood', async ({page}) => {
-  await seed(page, {loves: {[film.id]: {...art(film), at: 1}}}); await page.goto(APP + '#/'); await page.getByRole('button', {name: /Together/}).click(); const one = page.getByRole('button', {name: /One phone|this phone|Pass/}); if (await one.count()) await one.first().click();
+  await seed(page, {loves: {[film.id]: {...art(film), at: 1}}}); await page.goto(APP + '#/'); await page.getByRole('button', {name: /Together/}).click(); if (APP.startsWith('http')) await page.getByRole('button', {name: /One phone/}).click();
   await expect(page.getByRole('group', {name: 'Mood'})).toBeVisible(); await expect(page.getByRole('button', {name: 'Like my favorites'})).toHaveCount(0);
 });
