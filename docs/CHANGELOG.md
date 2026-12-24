@@ -63,6 +63,6 @@
    visits download far less.
 35. [x] -> 0.15.0, 2026-12-23. Rentals, off by default: one of three picks may
    be a title to rent, and says so.
-36. [~] 0.16.0, waits for a push. In cinemas now: a row on Home and a page, for
+36. [x] -> 0.16.0, 2026-12-24. In cinemas now: a row on Home and a page, for
    the country you watch in.
 37. [x] -> 0.15.1, 2026-12-24. Opens inside the Dingo Digital app, and in no other page.

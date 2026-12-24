@@ -7,7 +7,8 @@ const art = (t: typeof film) => ({name: t.name, type: t.type, year: t.year, post
 const seed = async (page: Page, more: object = {}) => { await page.goto(APP); await page.evaluate(m => { localStorage.tonight_v1 = JSON.stringify({country: 'US', services: ['Netflix', 'Hulu', 'Apple TV', 'HBO Max'], library: {}, ...m}); }, more); await page.reload(); await expect(page.getByRole('navigation', {name: 'Main'})).toBeVisible({timeout: 15_000}); };
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.tonight_v1));
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-const covers = (page: Page) => expect.poll(() => page.locator('main .poster img').evaluateAll(l => l.slice(0, 9).every(i => (i as HTMLImageElement).naturalWidth > 100)), {timeout: 15_000}).toBe(true);
+// Not the cinema row: its covers load as you scroll to them.
+const covers = (page: Page) => expect.poll(() => page.locator('main .poster img').evaluateAll(l => l.filter(i => !i.closest('.cinema')).slice(0, 9).every(i => (i as HTMLImageElement).naturalWidth > 100)), {timeout: 15_000}).toBe(true);
 const shot = (page: Page, n: string, whole = true) => page.screenshot({path: `shots/${test.info().project.name}-fav-${n}.png`, fullPage: whole});
 
 test('from nothing to three picks, each from a favorite', async ({page}) => {
