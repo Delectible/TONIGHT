@@ -15,7 +15,8 @@ const files = {'/icon-180.png': [icon180, 'image/png'], '/icon-192.png': [icon19
 // Only the hosted page can be installed; the downloaded file has none of this.
 const install = '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-title" content="Tonight">';
 const hosted = page.replace('<title>', () => install + '<title>');
-const headers = {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=300', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin'};
+// Only the Dingo Digital app may open this inside its own window.
+const headers = {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=300', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "frame-ancestors 'self' https://dingodigital.app", 'Referrer-Policy': 'strict-origin-when-cross-origin'};
 export default {
   /** Once a week (wrangler.jsonc): start refreshing where everything is. */
   async scheduled(event, env) { await theList(env).start(); },

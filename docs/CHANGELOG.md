@@ -65,3 +65,4 @@
    be a title to rent, and says so.
 36. [~] 0.16.0, waits for a push. In cinemas now: a row on Home and a page, for
    the country you watch in.
+37. [x] -> 0.15.1, 2026-12-24. Opens inside the Dingo Digital app, and in no other page.
