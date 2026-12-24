@@ -4,7 +4,7 @@ import {SERVICES, asPrefs, type Known, type Library, type Loves, type Prefs, typ
 
 const KEY = 'tonight_v1', SESSION = 'tonight_session';
 /** `services` holds every one ever chosen; what counts are the ones in `country`. */
-export interface Saved { country: Code; services: string[]; library: Library; loves: Loves; age: number; /** Offer some titles to rent as well. */ rent?: boolean; offered: Offered; opened?: Opened }
+export interface Saved { country: Code; services: string[]; library: Library; loves: Loves; /** On disc, or bought. */ owns: Loves; age: number; /** Offer some titles to rent as well. */ rent?: boolean; offered: Offered; opened?: Opened }
 /** The last title opened on a service, to ask about on another evening. */
 export type Opened = Known & {id: string; night: number};
 /** What was offered: tonight, and on the evenings before (title id to evening). */
@@ -23,7 +23,7 @@ const strings = (v: unknown): string[] => Array.isArray(v) ? v.filter(x => typeo
 export function load(titles: Title[]): Saved {
   const v = read(local, KEY);
   // Before 0.13 everything was about the US.
-  if (v) return {country: isCode(v.country) ? v.country : strings(v.services).length ? 'US' : guess(), services: strings(v.services).filter(s => SERVICES.includes(s)), library: v.library && typeof v.library === 'object' ? v.library : {}, loves: v.loves && typeof v.loves === 'object' ? v.loves : {}, ...(typeof v.opened?.id === 'string' && Number.isInteger(v.opened.night) ? {opened: v.opened} : {}),
+  if (v) return {country: isCode(v.country) ? v.country : strings(v.services).length ? 'US' : guess(), services: strings(v.services).filter(s => SERVICES.includes(s)), library: v.library && typeof v.library === 'object' ? v.library : {}, loves: v.loves && typeof v.loves === 'object' ? v.loves : {}, owns: v.owns && typeof v.owns === 'object' ? v.owns : {}, ...(typeof v.opened?.id === 'string' && Number.isInteger(v.opened.night) ? {opened: v.opened} : {}),
     ...(v.rent === true ? {rent: true} : {}), age: [0, 1, 2].includes(v.age) ? v.age : 3, offered: v.offered && Array.isArray(v.offered.tonight) && v.offered.before ? v.offered : none()};
   return migrate(titles, read(local, 'tonight_v03_services') ?? read(local, 'tonight_v02_services'), read(local, 'tonight_v03_history') ?? read(local, 'tonight_v02_history'));
 }
@@ -35,7 +35,7 @@ export function migrate(titles: Title[], oldServices: unknown, oldHistory: unkno
     const t = titles.find(t => t.legacyId === id || t.id === id);
     if (t && (status === 'saved' || status === 'watched' || status === 'skip')) library[t.id] = entry(t, status);
   }
-  return {country: services.length ? 'US' : guess(), services, library, loves: {}, age: 3, offered: none()};
+  return {country: services.length ? 'US' : guess(), services, library, loves: {}, owns: {}, age: 3, offered: none()};
 }
 const none = (): Offered => ({night: 0, tonight: [], before: {}});
 /** An evening runs until 5 in the morning, local time. */
@@ -55,6 +55,13 @@ export function heart(s: Saved, t: Known & {id: string}): Saved {
   if (loves[t.id]) delete loves[t.id]; else { loves[t.id] = {...known(t), at: Date.now()}; if (library[t.id]?.status === 'skip') delete library[t.id]; }
   return {...s, loves, library};
 }
+export function own(s: Saved, t: Known & {id: string}): Saved {
+  const owns = {...s.owns}; if (owns[t.id]) delete owns[t.id]; else owns[t.id] = {...known(t), at: Date.now()};
+  return {...s, owns};
+}
+/** Yours counts as one more service, that only you have. */
+export const MINE = 'Yours';
+export const withOwn = (titles: Title[], owns: Loves) => Object.keys(owns).length ? titles.map(t => owns[t.id] ? {...t, subs: [...t.subs, MINE]} : t) : titles;
 /** What to ask about on Home: opened on an earlier evening this week, and nothing said about it since. */
 export function askAbout(s: Saved, night = nightOf()): Opened | null {
   const o = s.opened, st = o && s.library[o.id]?.status;

@@ -6,9 +6,9 @@ import {isCode, servicesIn, type Code} from './where';
 import {GENRES, MOODS, MOST_GENRES, ageOk, asPrefs, type Library, type Prefs, type Title} from './types';
 
 export type Vote = 'yes' | 'maybe' | 'no';
-export interface Person { key: string; age: number; out: string[]; old: string[]; prefs?: Prefs; votes: Record<string, Vote> }
+export interface Person { key: string; /** Wants to stay paired after tonight. */ keep?: boolean; /** Paired, and not in this evening yet. */ away?: boolean; age: number; out: string[]; old: string[]; prefs?: Prefs; votes: Record<string, Vote> }
 interface Dealt { id: string; label: string; /** Only about titles they started from, which both may see. */ why?: string; side: 'both' | 0 | 1 }
-export interface Room { v: number; /** Where they're watching: the country of who opened it. */ country?: Code; /** Rentals too, if who opened it wants that. */ rent?: boolean; services: string[]; people: Person[]; round: number; shown: string[]; now: Dealt[]; left: number; /** Titles left that fit only one, and whether they've agreed to take turns with them. */ split?: number; turns?: boolean; ended?: boolean }
+export interface Room { v: number; /** Where they're watching: the country of who opened it. */ country?: Code; /** Rentals too, if who opened it wants that. */ rent?: boolean; services: string[]; people: Person[]; round: number; shown: string[]; now: Dealt[]; left: number; /** Titles left that fit only one, and whether they've agreed to take turns with them. */ split?: number; turns?: boolean; ended?: boolean; /** Paired, between two evenings: only the two keys are left. */ asleep?: boolean }
 /** What a person brings along: watched or turned down (never offered), offered on earlier evenings (offered last), age limit. */
 export interface Brings { age: number; out: string[]; old: string[] }
 export type Result = {id: string; kind: 'yes' | 'close' | 'maybe'} | {kind: 'none'};
@@ -16,6 +16,7 @@ export type Result = {id: string; kind: 'yes' | 'close' | 'maybe'} | {kind: 'non
 export interface View {
   v: number; host: boolean; joined: boolean; ended: boolean; country: Code; services: string[]; mine: Prefs | null; theirsIn: boolean;
   round: number; picks: {id: string; label: string; why?: string; side: 'both' | 'me' | 'them'}[]; left: number; split: number; votes: Record<string, Vote>; theyVoted: boolean; result: Result | null;
+  /** Staying paired: nobody asked, I did, they did, or both. */ pair: 'none' | 'asked' | 'theyAsk' | 'yes'; asleep: boolean; here: boolean;
 }
 export class Refused extends Error { constructor(public status: number, message: string) { super(message); } }
 
@@ -29,10 +30,13 @@ export function prefsFrom(v: any, titles?: ReadonlyMap<string, Title>): Prefs {
   if (![...MOODS, 'Any'].includes(v?.mood) || genres.length > MOST_GENRES || new Set(genres).size < genres.length || !genres.every(g => (GENRES as readonly unknown[]).includes(g)) || !['Either', 'Movie', 'TV'].includes(v?.type) || ![30, 60, 120, 180].includes(v?.limit)) throw new Refused(400, 'Those answers don’t look right.');
   return {mood: v.mood, genres, type: v.type, limit: v.limit, ...(typeof v.like === 'string' && titles?.has(v.like) ? {like: v.like} : {})};
 }
-export function open(key: string, services: unknown, b: Brings, where?: unknown, rent?: unknown): Room {
+const shop = (services: unknown, where: unknown) => {
   const country = isCode(where) ? where : 'US', here = servicesIn(country), mine = list(services, s => here.includes(s));
   if (!mine.length) throw new Refused(400, 'Choose at least one streaming service first.');
-  return {v: 1, country, ...(rent === true ? {rent} : {}), services: mine, people: [{key, ...b, votes: {}}], round: 0, shown: [], now: [], left: 0};
+  return {country, services: mine};
+};
+export function open(key: string, services: unknown, b: Brings, where?: unknown, rent?: unknown): Room {
+  return {v: 1, ...shop(services, where), ...(rent === true ? {rent} : {}), people: [{key, ...b, votes: {}}], round: 0, shown: [], now: [], left: 0};
 }
 export function join(r: Room, key: string, b: Brings) {
   if (r.ended) throw new Refused(410, 'This one has ended. Ask for a new link.');
@@ -52,6 +56,7 @@ function deal(r: Room, titles: Title[]) {
 /** Answers, or new answers: with both in, three titles are dealt from the top. */
 export function answer(r: Room, who: number, prefs: Prefs, titles: Title[]) {
   if (r.ended) throw new Refused(410, 'This one has ended.');
+  if (r.asleep || r.people[who].away) throw new Refused(409, 'This evening is over. Start again from Home.');
   r.people[who].prefs = prefs; r.v++;
   if (r.people.length === 2 && r.people.every(p => p.prefs)) { r.shown = []; r.turns = false; deal(r, titles); }
 }
@@ -71,7 +76,32 @@ export function split(r: Room, round: number, titles: Title[]) {
   if (r.ended || round !== r.round || r.turns || r.left || !r.split || (r.now.length && !outcome(r))) return;
   r.turns = true; r.shown.push(...r.now.map(d => d.id)); deal(r, titles); r.v++;
 }
-export function leave(r: Room) { r.ended = true; r.v++; }
+/** Paired: the evening is over for both, the pair stays. Otherwise it's gone. */
+export function leave(r: Room) { if (paired(r)) rest(r); else { r.ended = true; r.v++; } }
+
+export const paired = (r: Room) => !r.ended && r.people.length === 2 && r.people.every(p => p.keep);
+/** It takes both. */
+export function keep(r: Room, who: number) {
+  if (r.ended || r.people.length < 2) throw new Refused(409, 'There’s nobody to stay paired with yet.');
+  if (!r.people[who].keep) { r.people[who].keep = true; r.v++; }
+}
+/** Either one may end it. An evening that's going on just goes on. */
+export function part(r: Room) { for (const p of r.people) delete p.keep; if (r.asleep) r.ended = true; r.v++; }
+/** Between evenings nothing is kept but the two keys. */
+export function rest(r: Room) {
+  r.people = r.people.map(p => ({key: p.key, keep: true, away: true, age: 3, out: [], old: [], votes: {}}));
+  Object.assign(r, {services: [], round: 0, shown: [], now: [], left: 0, split: 0, turns: false, asleep: true}); delete r.rent; r.v++;
+}
+/** Another evening for the same two. Whoever taps first starts it, with their services; the other comes in with the same tap. */
+export function again(r: Room, who: number, b: Brings, services: unknown, where?: unknown, rent?: unknown) {
+  if (!paired(r)) throw new Refused(410, 'You’re not paired any more. Send a new link.');
+  if (r.asleep || outcome(r)) {
+    const s = shop(services, where); rest(r); Object.assign(r, s, {asleep: false}, rent === true ? {rent} : {});
+    r.people = [r.people[who], r.people[1 - who]]; who = 0;
+  }
+  const p = r.people[who]; if (!p.away) return;
+  Object.assign(p, b); delete p.away; r.v++;
+}
 
 const voted = (r: Room, p: Person) => r.now.length > 0 && r.now.every(d => p.votes[d.id]);
 /** A shared Yes wins at once. Otherwise, with every vote in: a yes and a maybe, then two maybes. A No always counts. */
@@ -85,6 +115,7 @@ export function outcome(r: Room): Result | null {
 }
 export function view(r: Room, who: number): View {
   const me = r.people[who], them = r.people[1 - who];
-  return {v: r.v, host: who === 0, joined: r.people.length > 1, ended: !!r.ended, country: r.country ?? 'US', services: r.services, mine: me.prefs ? asPrefs(me.prefs) : null, theirsIn: !!them?.prefs, round: r.round,
-    picks: r.now.map(({id, label, why, side}) => ({id, label, ...(why ? {why} : {}), side: side === 'both' ? 'both' : side === who ? 'me' : 'them'})), left: r.left, split: r.turns ? 0 : r.split ?? 0, votes: me.votes, theyVoted: !!them && voted(r, them), result: outcome(r)};
+  return {v: r.v, host: who === 0, joined: r.people.length > 1 && !them.away, ended: !!r.ended, country: r.country ?? 'US', services: r.services, mine: me.prefs ? asPrefs(me.prefs) : null, theirsIn: !!them?.prefs, round: r.round,
+    picks: r.now.map(({id, label, why, side}) => ({id, label, ...(why ? {why} : {}), side: side === 'both' ? 'both' : side === who ? 'me' : 'them'})), left: r.left, split: r.turns ? 0 : r.split ?? 0, votes: me.votes, theyVoted: !!them && voted(r, them), result: outcome(r),
+    pair: me.keep ? them?.keep ? 'yes' : 'asked' : them?.keep ? 'theyAsk' : 'none', asleep: !!r.asleep, here: !me.away};
 }

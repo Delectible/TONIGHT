@@ -171,6 +171,23 @@ Together. A heart and Not for me exclude each other; the last tap counts.
   included ones run out. Only titles not included with your services; the card
   says so. TMDB has no prices. In a room, whoever opened it decides.
 
+## The same two again
+- After a choice either can ask to stay paired; it takes both. It's the same room
+  with the same two keys, so nothing new to guess: `keep`, `part`, `again`, `rest`
+  in `room.ts`. The phone keeps code and key in `tonight_pair`, one pair at a time.
+- Between evenings the room is `asleep`: only the keys are left, no answers,
+  titles or services. A day after an evening began, or when someone leaves. Two
+  months unused: gone.
+- `again` starts an evening or joins the one that's on, so both tapping Start at
+  once is one evening. Whoever starts brings services, country and rentals.
+- No notification: Home asks when it's opened or looked at, and every 15 seconds.
+- A state's name must never be a vote's ("no"): a test looks for those.
+
+## Movies you own
+`owns` in storage. For picks on this phone it's one more service, `MINE`, only on
+those titles (`withOwn`). The lists from the server and rooms don't know it: on two
+phones it doesn't count. Travels in the library link, last place.
+
 ## Taking a library along
 `carry.ts`: `#/bring/<library>`; what's after # never reaches a server. Links
 are untrusted: known titles, services and whole numbers only, and nothing is

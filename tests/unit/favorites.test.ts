@@ -11,7 +11,7 @@ import {FAVORITES, SERVICES, defaultPrefs, type Library, type Title} from '../..
 
 const ALL = [...SERVICES] as string[], named = (n: string) => TITLES.find(t => t.name === n)!, some = (...n: string[]) => n.map(named);
 const p = {...defaultPrefs(), mood: FAVORITES}, loved = some('Knives Out', 'Superbad', 'Spirited Away', 'The Bear');
-const none = {night: 0, tonight: [], before: {}}, blank = (): Saved => ({country: 'US', services: [], library: {}, loves: {}, age: 3, offered: none});
+const none = {night: 0, tonight: [], before: {}}, blank = (): Saved => ({country: 'US', services: [], library: {}, loves: {}, owns: {}, age: 3, offered: none});
 const has = (t: Title, w: string) => t.words!.includes(WORDS.indexOf(w));
 
 describe('like my favorites', () => {

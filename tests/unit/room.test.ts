@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {TITLES, byId} from '../../src/data';
-import {Refused, answer, brings, join, leave, more, open, outcome, prefsFrom, seat, split, view, vote, type Vote} from '../../src/core/room';
+import {Refused, answer, brings, join, leave, more, open, outcome, prefsFrom, again, keep, paired, part, rest, seat, split, view, vote, type Vote} from '../../src/core/room';
 import {defaultPrefs, type Prefs} from '../../src/core/types';
 
 const P = (x: Partial<Prefs> = {}): Prefs => ({...defaultPrefs(), ...x}), B = (x = {}) => brings(x, byId);
@@ -60,4 +60,32 @@ describe('A room for two phones', () => {
     for (const genres of [['Horror', 'Horror'], ['Comedy', 'Crime', 'War'], ['<b>'], [5]]) expect(() => prefsFrom({mood: 'Any', genres, type: 'TV', limit: 60})).toThrow(Refused);
   });
   it('new answers deal afresh for both', () => { const r = votes(['yes', 'yes', 'yes'], ['yes']); answer(r, 0, P({genres: ['Comedy']}), TITLES); expect(outcome(r)).toBeNull(); expect(view(r, 1).votes).toEqual({}); });
+});
+
+describe('The same two again', () => {
+  const pair = () => { const r = playing(); keep(r, 0); keep(r, 1); return r; };
+  it('takes both, and each sees where it stands', () => {
+    const r = playing(); expect(view(r, 0).pair).toBe('none'); keep(r, 0); expect([view(r, 0).pair, view(r, 1).pair, paired(r)]).toEqual(['asked', 'theyAsk', false]);
+    keep(r, 1); expect([view(r, 0).pair, view(r, 1).pair, paired(r)]).toEqual(['yes', 'yes', true]);
+    expect(() => keep(open('k', ['Netflix'], B()), 0)).toThrow(Refused); expect(() => again(playing(), 0, B(), ['Netflix'])).toThrow(Refused);
+  });
+  it('keeps nothing of the evening but the two keys', () => {
+    const r = pair(), id = r.now[0].id; r.people[0].out = [id]; vote(r, 0, r.round, id, 'yes'); rest(r);
+    expect(r.people).toEqual(['k1', 'k2'].map(key => ({key, keep: true, away: true, age: 3, out: [], old: [], votes: {}}))); expect(JSON.stringify(r)).not.toMatch(/tmdb|Netflix|Horror|Romance/); expect(view(r, 0)).toMatchObject({asleep: true, here: false, joined: false, mine: null, round: 0, result: null});
+    expect(() => answer(r, 0, A1, TITLES)).toThrow(Refused);
+  });
+  it('starts from either phone, with that phone’s services, and deals once both are in', () => {
+    const r = pair(); rest(r); again(r, 1, B({age: 1}), ['Hulu'], 'US'); expect(seat(r, 'k2')).toBe(0); expect(view(r, 0)).toMatchObject({host: true, joined: false, here: true, services: ['Hulu']}); expect(view(r, 1)).toMatchObject({host: false, here: false, asleep: false});
+    answer(r, 0, A1, TITLES); expect(r.now).toEqual([]); expect(() => answer(r, 1, A2, TITLES)).toThrow(Refused);
+    again(r, 1, B(), ['Netflix']); expect(r.services).toEqual(['Hulu']); expect(view(r, 0).joined).toBe(true); answer(r, 1, A1, TITLES); expect(r.now).toHaveLength(3); for (const d of r.now) expect(byId.get(d.id)!.subs).toContain('Hulu');
+  });
+  it('both tapping Start at once is one evening; after a choice it begins afresh; without services it refuses and keeps the pair', () => {
+    const r = pair(); rest(r); expect(() => again(r, 0, B(), [])).toThrow(Refused); expect(paired(r) && r.asleep).toBe(true);
+    again(r, 0, B(), ['Netflix']); again(r, 1, B(), ['Hulu']); again(r, 0, B(), ['Hulu']); expect(r.services).toEqual(['Netflix']); expect(r.people.some(p => p.away)).toBe(false);
+    answer(r, 0, P(), TITLES); answer(r, 1, P(), TITLES); const id = r.now[0].id; vote(r, 0, r.round, id, 'yes'); vote(r, 1, r.round, id, 'yes'); expect(outcome(r)).toBeTruthy(); again(r, 1, B(), ['Hulu']); expect(outcome(r)).toBeNull(); expect(r.services).toEqual(['Hulu']); expect(view(r, 1).here).toBe(false);
+  });
+  it('leaving ends the evening, not the pair; ending the pair leaves the evening alone', () => {
+    const r = pair(); leave(r); expect([r.asleep, paired(r), !!r.ended]).toEqual([true, true, false]); part(r); expect(view(r, 0)).toMatchObject({ended: true, pair: 'none'}); expect(() => again(r, 0, B(), ['Netflix'])).toThrow(Refused);
+    const s = pair(); part(s); expect(s.now).toHaveLength(3); expect(view(s, 1)).toMatchObject({ended: false, pair: 'none', here: true}); leave(s); expect(s.ended).toBe(true);
+  });
 });

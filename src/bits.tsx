@@ -6,7 +6,7 @@ import {search, type Role} from './core/search';
 import {word} from './core/cinema';
 import {Poster} from './Poster';
 import {COUNTRIES, findOn, isFree, type Code} from './core/where';
-import type {load} from './core/store';
+import {MINE, type load} from './core/store';
 import {short, start, type At} from './core/series';
 import {FAVORITES, GENRES, MOODS, MOST_GENRES, type Known, type Loves, type Prefs, type Status, type Title} from './core/types';
 import {Icon, type IconName} from './icons';
@@ -15,7 +15,7 @@ import {Logo} from './logos';
 /** The country everything on screen is about. */
 export const Country = createContext<Code>('US');
 /** The hearts, for every page that shows a title; and what was opened on a service, to ask about it another evening. */
-export const Hearts = createContext<{loves: Loves; love: (t: Known & {id: string}) => void; opened: (t: Title) => void}>({loves: {}, love: () => {}, opened: () => {}});
+export const Hearts = createContext<{loves: Loves; love: (t: Known & {id: string}) => void; owns: Loves; own: (t: Known & {id: string}) => void; opened: (t: Title) => void}>({loves: {}, love: () => {}, owns: {}, own: () => {}, opened: () => {}});
 export function Heart({t}: {t: Known & {id: string}}) {
   const {loves, love} = useContext(Hearts);
   return <button type="button" class="heart" aria-pressed={!!loves[t.id]} aria-label={`Love ${t.name}`} title={loves[t.id] ? 'A favorite' : 'Love it'} onClick={() => love(t)}><Icon name="heart" /></button>;
@@ -91,18 +91,20 @@ export function Marks({title, library, mark}: {title: Title} & MarkProps) {
 }
 const listed = (l: string[]) => l.join(', ').replace(/, ([^,]*)$/, ' and $1');
 export function Where({title: t, services, shared, cinema}: {title: Title; services: string[]; shared?: boolean; cinema?: string}) {
-  const {opened} = useContext(Hearts), c = useContext(Country), {the} = COUNTRIES[c];
-  const mine = t.subs.filter(s => services.includes(s)), rest = t.subs.filter(s => !services.includes(s)), paid = rest.filter(s => !isFree(s)), free = rest.filter(isFree);
-  const shops = ([['Free', t.free], ['Rent', t.rent], ['Buy', t.buy]] as [string, string[]][]).filter(([, l]) => l.length), others = t.subs.length ? [] : elsewhere(t, c).map(k => COUNTRIES[k].the);
+  const {opened, owns, own} = useContext(Hearts), yours = !shared && !!owns[t.id], subs = t.subs.filter(s => s !== MINE), c = useContext(Country), {the} = COUNTRIES[c];
+  const mine = subs.filter(s => services.includes(s)), rest = subs.filter(s => !services.includes(s)), paid = rest.filter(s => !isFree(s)), free = rest.filter(isFree);
+  const shops = ([['Free', t.free], ['Rent', t.rent], ['Buy', t.buy]] as [string, string[]][]).filter(([, l]) => l.length), others = subs.length ? [] : elsewhere(t, c).map(k => COUNTRIES[k].the);
   const service = (s: string) => { const page = t.links[s], find = page ? undefined : findOn(s, t.name, c); return page || find
     ? <a key={s} class="watch" href={page ?? find} target="_blank" rel="noopener noreferrer" onClick={() => opened(t)} aria-label={page ? `Open ${t.name} on ${s}` : `Look for ${t.name} on ${s}`}><Logo name={s} /><span><Icon name={page ? 'play' : 'search'} />{page ? 'Open' : 'Find'}</span></a> : <Logo key={s} name={s} />; };
   const row = (title: string, l: string[]) => l.length > 0 && <div><h4>{title}</h4><div class="logos">{l.map(service)}</div></div>;
   return <div class="where"><div class="ways-in"><Trailer t={t} />{!shared && byId.has(t.id) && <a class="chip alike-link" href={'#/like/' + t.id.replace('tmdb-', '')} aria-label={`More like ${t.name}`}><Icon name="like" />More like this</a>}</div>
+    {yours && <div class="yours"><h4>You own it</h4><p><Icon name="watched" />On disc, or bought. <button class="plain" onClick={() => own(t)}>Not mine after all</button></p></div>}
     {row(shared ? 'Included tonight with' : mine.every(isFree) ? 'Free on your services' : 'Included with your services', mine)}
     {row(mine.length ? 'Also included with' : 'Included with a subscription to', paid)}{row(mine.length ? 'Also free on' : 'Free on', free)}
     {cinema && <div class="playing"><h4>In {word(c)}</h4><p><b>{cinema}</b> <a href={'https://www.google.com/search?q=' + encodeURIComponent(`${t.name} showtimes`)} target="_blank" rel="noopener noreferrer" aria-label={`Search Google for showtimes of ${t.name}`}>Search Google for showtimes</a></p></div>}
-    {!t.subs.length && !cinema && <p class="hint nowhere">{shops.length ? `Not on a streaming service we follow in ${the}.` : `Not available in ${the} right now, to stream, rent or buy.`}{others.length > 0 && ` You can stream it in ${listed(others)}.`}</p>}
-    {(shops.length > 0 || t.subs.length > 0) && <details><summary>{shops.length ? shops.map(r => r[0]).join(', ').replace(/, ([^,]*)$/, ' or $1').toLowerCase().replace(/^./, c => c.toUpperCase()) : 'More'}</summary>{shops.map(([n, l]) => <p key={n}><b>{n}</b> {l.join(', ')}</p>)}
+    {!subs.length && !cinema && !yours && <p class="hint nowhere">{shops.length ? `Not on a streaming service we follow in ${the}.` : `Not available in ${the} right now, to stream, rent or buy.`}{others.length > 0 && ` You can stream it in ${listed(others)}.`}</p>}
+    {(shops.length > 0 || subs.length > 0 || (!shared && !yours && !cinema)) && <details><summary>{shops.length ? shops.map(r => r[0]).join(', ').replace(/, ([^,]*)$/, ' or $1').toLowerCase().replace(/^./, c => c.toUpperCase()) : 'More'}</summary>{shops.map(([n, l]) => <p key={n}><b>{n}</b> {l.join(', ')}</p>)}
+      {!shared && !yours && <button class="quiet flat" aria-label={`I own ${t.name}`} onClick={() => own(t)}>I own this one</button>}
       <a href={`https://www.themoviedb.org/${t.type === 'TV' ? 'tv' : 'movie'}/${t.id.split('-').pop()}/watch?locale=${c}`} target="_blank" rel="noopener noreferrer">Every listing in {the}</a></details>}</div>;
 }
 /** A pick you'd have to rent has to say so. */

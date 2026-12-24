@@ -8,12 +8,13 @@ import {nearTo, pieces} from './core/like';
 import {plain, search, type Role} from './core/search';
 import {merge, pack, unpack} from './core/carry';
 import {advance, next, place, start as begin} from './core/series';
-import {askAbout, entry, heart, known, load, loadSession, nightOf, offer, save, saveSession, tonight, type Opened, type Saved, type Session} from './core/store';
+import {MINE, askAbout, entry, heart, known, load, loadSession, nightOf, offer, own, save, saveSession, tonight, withOwn, type Opened, type Saved, type Session} from './core/store';
+import type {Brings} from './core/room';
 import {AGES, FAVORITES, GENRES, ageOk, defaultPrefs, type Entry, type Known, type Prefs, type Status, type Title} from './core/types';
 import {Poster} from './Poster';
 import {Answers, Choice, Country, Heart, Hearts, Marks, Found, Meta, Questions, Rental, Where, go, kind, type Light, type MarkProps} from './bits';
 import {CinemaPage, CinemaRow} from './Cinema';
-import {Duo, How, HOSTED, Join, myRoom} from './Duo';
+import {Duo, How, HOSTED, Join, Paired, myPair, myRoom} from './Duo';
 import {Logo} from './logos';
 import {Icon, Mark, type IconName} from './icons';
 
@@ -42,7 +43,7 @@ export function App() {
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } scrollTo(0, 0); document.querySelector<HTMLElement>('main h1, main h2')?.focus({preventScroll: true}); }, [at.path]);
 
   // Services from another country are kept for when you're back, but don't count here.
-  const {library, loves, country} = saved, {titles} = region(country), services = useMemo(() => servicesIn(country).filter(s => saved.services.includes(s)), [country, saved.services]);
+  const {library, loves, owns, country} = saved, titles = useMemo(() => withOwn(region(country).titles, owns), [country, owns]), services = useMemo(() => servicesIn(country).filter(s => saved.services.includes(s)), [country, saved.services]);
   const move = (c: Code) => { setSaved(s => ({...s, country: c})); if (session) setSession({...session, shown: [], now: [], turns: false}); };
   // With a place in the series: move there. Without: the same mark again takes it away.
   const mark: MarkProps['mark'] = (t, status, at) => setSaved(s => {
@@ -55,6 +56,8 @@ export function App() {
     return {...s, library: lib, loves};
   });
   const love = (t: Known & {id: string}) => setSaved(s => heart(s, t)), opened = (t: Title) => setSaved(s => ({...s, opened: {...known(t), id: t.id, night: nightOf()}}));
+  // What you own counts as one more service, for picks on this phone.
+  const shelf = useMemo(() => Object.keys(owns).length ? [...services, MINE] : services, [services, owns]);
   const loved = useMemo(() => titles.filter(t => loves[t.id]), [titles, loves]);
   /** An evening later: how was it? A series counts as started, not as seen. */
   const how = (o: Opened, was: 'loved' | 'fine' | 'no') => {
@@ -67,7 +70,7 @@ export function App() {
   // The age limit takes titles out before anything else is decided. Titles from earlier evenings go last.
   const pool = useMemo(() => titles.filter(t => ageOk(t, saved.age)), [titles, saved.age]);
   const old = useMemo(() => new Set(Object.keys(tonight(saved.offered).before)), [saved.offered]);
-  const batchFor = (s: Session): Batch => withRent(services, !!saved.rent, shelf => s.mode === 'solo' ? soloBatch(pool, shelf, library, s.a, s.shown, old, loved) : coupleBatch(pool, shelf, library, s.a, s.b, s.shown, old, s.turns, loved, {a: nearTo(titles, s.a.like), b: nearTo(titles, s.b.like)}));
+  const batchFor = (s: Session): Batch => withRent(shelf, !!saved.rent, on => s.mode === 'solo' ? soloBatch(pool, on, library, s.a, s.shown, old, loved) : coupleBatch(pool, on, library, s.a, s.b, s.shown, old, s.turns, loved, {a: nearTo(titles, s.a.like), b: nearTo(titles, s.b.like)}));
   const start = (mode: Session['mode']) => { setSession({mode, a: defaultPrefs(), b: defaultPrefs(), shown: [], now: []}); go(services.length ? (mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : 'services'); };
   const deal = (s: Session) => { const now = batchFor(s).picks.map(({title, ...p}) => ({...p, id: title.id}));
     setSession({...s, now}); setSaved(x => ({...x, offered: offer(x.offered, now.map(p => p.id))})); go(s.mode === 'solo' ? 'me/picks' : 'together/picks'); scrollTo(0, 0); };
@@ -81,7 +84,7 @@ export function App() {
   const {path} = at;
   if (path === 'services') page = <Services country={country} move={move} on={services} toggle={toggle} age={saved.age} setAge={age => setSaved(s => ({...s, age}))} rent={!!saved.rent} setRent={rent => setSaved(s => ({...s, rent}))} next={session && !session.now.length ? () => go(session.mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : undefined} />;
   else if (path === 'library') page = <LibraryPage services={services} library={library} mark={mark} link={bringLink(saved)} />;
-  else if (path.startsWith('like/')) page = <MoreLike id={'tmdb-' + path.slice(5)} titles={titles} pool={pool} loved={loved} rent={!!saved.rent} services={services} light={shine} spot={spot} library={library} mark={mark} />;
+  else if (path.startsWith('like/')) page = <MoreLike id={'tmdb-' + path.slice(5)} titles={titles} pool={pool} loved={loved} rent={!!saved.rent} services={shelf} light={shine} spot={spot} library={library} mark={mark} />;
   else if (path === 'cinema' || path.startsWith('cinema/')) page = <CinemaPage age={saved.age} at={path.slice(7)} services={services} library={library} mark={mark} />;
   else if (path === 'favorites') page = <Favorites pool={pool} library={library} use={() => { setSession(session?.mode === 'solo' ? {...session, a: {...session.a, mood: FAVORITES}, shown: [], now: []} : {mode: 'solo', a: {...defaultPrefs(), mood: FAVORITES}, b: defaultPrefs(), shown: [], now: []}); go(services.length ? 'me' : 'services'); }} />;
   else if (path.startsWith('bring/')) page = <Bring text={path.slice(6)} take={b => setSaved(s => merge(s, b))} />;
@@ -89,11 +92,11 @@ export function App() {
   else if (session && path === 'me') page = <Questions key="me" title="What’s the vibe?" sub="Picks stick to your answers. Skip what you don’t mind." prefs={session.a} set={p => setPrefs('a', p)} button="Find my picks" next={() => deal({...session, shown: [], turns: false})} />;
   else if (session && path === 'together/how') page = <How bring={bring} services={services} country={country} />;
   else if (path.startsWith('join/')) page = <Join code={path.slice(5)} bring={bring} />;
-  else if (path === 'duo') page = <Duo light={shine} spot={spot} library={library} mark={mark} offered={ids => setSaved(x => ({...x, offered: offer(x.offered, ids)}))} />;
+  else if (path === 'duo') page = <Duo bring={bring} services={services} country={country} light={shine} spot={spot} library={library} mark={mark} offered={ids => setSaved(x => ({...x, offered: offer(x.offered, ids)}))} />;
   else if (session && path === 'together') page = <Questions key="a" couple title="You first. What’s the mood?" sub="Answer for yourself, then hand over. You don’t have to agree." prefs={session.a} set={p => setPrefs('a', p)} hearts button="Next: hand over" next={() => go('together/partner')} />;
   else if (session && path === 'together/partner') page = <Questions key="b" couple title="Now your partner." sub="Pass the device over. What are they in the mood for?" prefs={session.b} set={p => setPrefs('b', p)} button="Find our match" next={() => deal({...session, shown: [], turns: false})} />;
-  else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results titles={titles} rent={!!saved.rent} pool={pool} loved={loved} age={saved.age} light={shine} spot={spot} session={session} services={services} library={library} mark={mark} batchFor={batchFor} deal={deal} />;
-  else page = <Home age={saved.age} pool={pool} light={shine} services={services} start={start} library={library} mark={mark} ask={askAbout(saved)} how={how} moved={MOVED ? (services.length || Object.keys({...library, ...loves}).length ? bringLink(saved) : HOME) : ''} />;
+  else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results titles={titles} rent={!!saved.rent} pool={pool} loved={loved} age={saved.age} light={shine} spot={spot} session={session} services={shelf} library={library} mark={mark} batchFor={batchFor} deal={deal} />;
+  else page = <Home bring={bring} country={country} age={saved.age} pool={pool} light={shine} services={services} start={start} library={library} mark={mark} ask={askAbout(saved)} how={how} moved={MOVED ? (services.length || Object.keys({...library, ...loves, ...owns}).length ? bringLink(saved) : HOME) : ''} />;
 
   const TABS: [string, string, IconName][] = [['', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['services', 'Services', 'services']];
   const tab = TABS.findIndex(([p]) => p === path), glowing = !path || path.endsWith('picks') || path === 'duo' || path.startsWith('like/');
@@ -102,9 +105,9 @@ export function App() {
     <header class="top"><a class="wordmark" href="#/" aria-label="TONIGHT, home"><Mark />Tonight</a></header>
     <nav class="tabs" aria-label="Main" style={{'--tab': Math.max(tab, 0)}} data-on={tab >= 0 || undefined}>{TABS.map(([p, name, icon]) => <a key={p} href={'#/' + p} aria-current={p === path ? 'page' : undefined}><Icon name={icon} />{name}</a>)}</nav>
     {!stored && <p class="note" role="alert">This browser isn’t letting TONIGHT save, so your library will be gone when you close it. Private browsing does this.</p>}
-    <main key={path} class={side.current}><Country.Provider value={country}><Hearts.Provider value={{loves, love, opened}}>{page}</Hearts.Provider></Country.Provider></main>
+    <main key={path} class={side.current}><Country.Provider value={country}><Hearts.Provider value={{loves, love, owns, own: t => setSaved(s => own(s, t)), opened}}>{page}</Hearts.Provider></Country.Provider></main>
     <footer>Where to watch in {COUNTRIES[country].the}: checked {CHECKED}, from <a href={`https://www.justwatch.com/${COUNTRIES[country].watch}`} target="_blank" rel="noopener noreferrer">JustWatch</a> through TMDB. Things move, so check before you settle in.<br />
-      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.16, a prototype</footer>
+      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.17, a prototype</footer>
   </div>;
 }
 
@@ -122,11 +125,12 @@ function hero(pool: Title[], services: string[]) {
   const day = Math.floor(Date.now() / 86_400_000);
   return mine.length < 3 ? [] : [0, 1, 2].map(i => mine[(day * 7 + i * Math.floor(mine.length / 3)) % mine.length]);
 }
-function Home({age, pool, services, start, light, moved, library, mark, ask, how}: {age: number; ask: Opened | null; how: (o: Opened, was: 'loved' | 'fine' | 'no') => void; pool: Title[]; services: string[]; start: (m: Session['mode']) => void; light: Light; moved: string} & MarkProps) {
+function Home({bring, country, age, pool, services, start, light, moved, library, mark, ask, how}: {bring: () => Brings; country: Code; age: number; ask: Opened | null; how: (o: Opened, was: 'loved' | 'fine' | 'no') => void; pool: Title[]; services: string[]; start: (m: Session['mode']) => void; light: Light; moved: string} & MarkProps) {
   const three = useMemo(() => hero(pool, services), [pool, services]);
   useEffect(() => light(three.map(t => t.poster), 1), [three]);
+  const pair = myPair();
   const going = watching(library).filter(([id, e]) => next(byId.get(id), e)).slice(0, 3);
-  return <>{moved && <p class="note moved">TONIGHT has a new address: tonight.dingodigital.app. This one still works for now, but keeps its own library. <a href={moved}>{moved === HOME ? 'Go to the new one' : 'Take your library there'}</a></p>}{ask && <section class="going how"><h3>How was it?</h3><div class="show" data-title={ask.id}><Poster title={ask} /><div><b>You opened {ask.name}.</b>
+  return <>{moved && <p class="note moved">TONIGHT has a new address: tonight.dingodigital.app. This one still works for now, but keeps its own library. <a href={moved}>{moved === HOME ? 'Go to the new one' : 'Take your library there'}</a></p>}{pair && <Paired pair={pair} bring={bring} services={services} country={country} />}{ask && <section class="going how"><h3>How was it?</h3><div class="show" data-title={ask.id}><Poster title={ask} /><div><b>You opened {ask.name}.</b>
       <div class="row"><button class="chip" onClick={() => how(ask, 'loved')}><Icon name="heart" />Loved it</button><button class="chip" onClick={() => how(ask, 'fine')}>It was fine</button><button class="chip" onClick={() => how(ask, 'no')}>Didn’t watch</button></div></div></div></section>}
     <div class="hero"><div><h1 tabIndex={-1}>Less scrolling. More watching.</h1>
       <p class="lead">Three good picks from the services you already pay for.</p></div>
@@ -134,7 +138,7 @@ function Home({age, pool, services, start, light, moved, library, mark, ask, how
     <div class="modes">
       <button class="mode" onClick={() => start('solo')}><span class="ticket"><span class="what"><b>Just Me</b><span>Three picks that fit your mood.</span></span><i>1</i></span></button>
       <button class="mode two" onClick={() => start('couple')}><span class="ticket under" /><span class="ticket"><span class="what"><b>Together</b><span>Something you’ll both want to watch.</span></span><i>2</i></span></button></div>
-    {myRoom() && <a class="resume" href="#/duo"><Icon name="two" />You’re picking together on two phones. <b>Go back to it</b></a>}
+    {myRoom() && !(pair?.sure && myRoom()?.code === pair.code) && <a class="resume" href="#/duo"><Icon name="two" />You’re picking together on two phones. <b>Go back to it</b></a>}
     {going.length > 0 && <section class="going"><h3>Carry on</h3>{going.map(([id, e]) => <Going key={id} id={id} e={e} mark={mark} services={services} />)}</section>}
     <SearchBox />
     <CinemaRow age={age} library={library} />
@@ -231,7 +235,7 @@ function Going({id, e, mark, services, full}: {id: string; e: Entry; mark: MarkP
       <button class="plain" onClick={() => mark({id}, 'watching')}>Remove</button></div>}</div>;
 }
 function Bring({text, take}: {text: string; take: (b: NonNullable<ReturnType<typeof unpack>>) => void}) {
-  const b = useMemo(() => unpack(text, byId), [text]), n = b ? Object.keys({...b.library, ...b.loves}).length : 0;
+  const b = useMemo(() => unpack(text, byId), [text]), n = b ? Object.keys({...b.library, ...b.loves, ...b.owns}).length : 0;
   if (!b) return <><h2 tabIndex={-1}>This link isn’t whole.</h2><p class="sub">Part of it is missing. Copy it again from the library it came from.</p></>;
   return <><h2 tabIndex={-1}>Bring your library here?</h2><p class="sub">{n === 1 ? 'One title' : `${n} titles`}{b.services.length > 0 && `, and your services: ${b.services.join(', ')}`}. What’s already in this browser stays.</p>
     {b.unknown > 0 && <p class="hint">{b.unknown === 1 ? 'One title isn’t' : `${b.unknown} titles aren’t`} in this version’s list and can’t come along.</p>}
@@ -255,7 +259,7 @@ function Favorites({pool, library, use}: {pool: Title[]; library: MarkProps['lib
     <div class="dock"><button class="primary wide" disabled={!n} onClick={use}>{n ? `Find more like ${n === 1 ? 'it' : 'these'}` : 'Tap at least one'}</button></div></>;
 }
 function LibraryPage({library, mark, services, link}: MarkProps & {services: string[]; link: string}) {
-  const [sent, setSent] = useState(''), going = watching(library), {loves} = useContext(Hearts), hearts = Object.entries(loves).sort((x, y) => y[1].at - x[1].at);
+  const [sent, setSent] = useState(''), going = watching(library), {loves, owns, own} = useContext(Hearts), mine = Object.entries(owns).sort((x, y) => y[1].at - x[1].at), hearts = Object.entries(loves).sort((x, y) => y[1].at - x[1].at);
   const copy = async () => { try { await navigator.clipboard.writeText(link); setSent('Link copied. Open it on the other device.'); } catch { setSent('Couldn’t copy. Hold this link instead:'); } };
   const list = (s: Status) => Object.entries(library).filter(([, e]) => e.status === s).sort((x, y) => y[1].at - x[1].at);
   const section = (s: Status, name: string, empty: string) => <section class="shelf" data-shelf={s}><h3>{name}</h3>{list(s).length
@@ -266,8 +270,9 @@ function LibraryPage({library, mark, services, link}: MarkProps & {services: str
     <section class="shelf" data-shelf="favorites"><h3>Favorites</h3>{hearts.length ? <><div class="grid">{hearts.map(([id, e]) => <div key={id} class="item" data-title={id}><a href={'#/search?q=' + encodeURIComponent(e.name)}><Poster title={byId.get(id) ?? e} /></a><Heart t={{...e, id}} /><b>{e.name}</b><span class="meta">{e.year} {kind(e)}</span></div>)}</div><p class="hint more"><a href="#/favorites">Add more favorites</a></p></>
       : <p class="hint">Tap the heart on anything you love, and Just Me can find more like it. <a href="#/favorites">Pick a few now</a></p>}</section>
     {going.length > 0 && <section class="shelf" data-shelf="watching"><h3>Watching</h3><div class="shows">{going.map(([id, e]) => <Going key={id} id={id} e={e} mark={mark} services={services} full />)}</div></section>}
+    {mine.length > 0 && <section class="shelf" data-shelf="owned"><h3>You own</h3><div class="grid">{mine.map(([id, e]) => <div key={id} class="item" data-title={id}><a href={'#/search?q=' + encodeURIComponent(e.name)}><Poster title={byId.get(id) ?? e} /></a><b>{e.name}</b><span class="meta">{e.year} {kind(e)}</span><div class="marks"><button onClick={() => own({...e, id})}>Remove</button></div></div>)}</div></section>}
     {section('saved', 'Watchlist', 'Tap Save on a title and it waits here.')}{section('watched', 'Watched', 'Titles you mark as watched won’t be picked again.')}{section('skip', 'Not for me', 'Titles you turn down won’t be picked again.')}
-    {Object.keys({...library, ...loves}).length > 0 && <section class="shelf"><h3>On another device</h3><p class="hint">The link holds a copy of this library. Anyone you give it to can see it.</p><div class="row"><button class="quiet flat" onClick={copy}>Copy the link</button><span role="status" class="hint">{sent}{sent.endsWith(':') && <> <a href={link}>your library</a></>}</span></div></section>}</>;
+    {Object.keys({...library, ...loves, ...owns}).length > 0 && <section class="shelf"><h3>On another device</h3><p class="hint">The link holds a copy of this library. Anyone you give it to can see it.</p><div class="row"><button class="quiet flat" onClick={copy}>Copy the link</button><span role="status" class="hint">{sent}{sent.endsWith(':') && <> <a href={link}>your library</a></>}</span></div></section>}</>;
 }
 
 const near = (name: string, query: string) => plain(name).startsWith(plain(query));
