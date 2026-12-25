@@ -7,12 +7,13 @@ import {regions} from './data/make';
 import {nearTo, pieces} from './core/like';
 import {plain, search, type Role} from './core/search';
 import {merge, pack, unpack} from './core/carry';
+import {anew, passes, rules, tighter, timed, type Nots, type Why} from './core/evening';
 import {advance, next, place, start as begin} from './core/series';
 import {MINE, askAbout, entry, heart, known, load, loadSession, nightOf, offer, own, save, saveSession, tonight, withOwn, type Opened, type Saved, type Session} from './core/store';
 import type {Brings} from './core/room';
 import {AGES, FAVORITES, GENRES, ageOk, defaultPrefs, type Entry, type Known, type Prefs, type Status, type Title} from './core/types';
 import {Poster} from './Poster';
-import {Answers, Choice, Country, Heart, Hearts, Marks, Found, Meta, Questions, Rental, Where, go, kind, type Light, type MarkProps} from './bits';
+import {Answers, Choice, Country, Ends, NotTonight, summed, time, Heart, Hearts, Marks, Found, Meta, Questions, Rental, Where, go, kind, type Light, type MarkProps} from './bits';
 import {CinemaPage, CinemaRow} from './Cinema';
 import {Duo, How, HOSTED, Join, Paired, myPair, myRoom} from './Duo';
 import {Logo} from './logos';
@@ -70,10 +71,20 @@ export function App() {
   // The age limit takes titles out before anything else is decided. Titles from earlier evenings go last.
   const pool = useMemo(() => titles.filter(t => ageOk(t, saved.age)), [titles, saved.age]);
   const old = useMemo(() => new Set(Object.keys(tonight(saved.offered).before)), [saved.offered]);
-  const batchFor = (s: Session): Batch => withRent(shelf, !!saved.rent, on => s.mode === 'solo' ? soloBatch(pool, on, library, s.a, s.shown, old, loved) : coupleBatch(pool, on, library, s.a, s.b, s.shown, old, s.turns, loved, {a: nearTo(titles, s.a.like), b: nearTo(titles, s.b.like)}));
+  const batchFor = (s: Session): Batch => { const open = pool.filter(t => passes(t, s.nots)), a = timed(s.a, Date.now()), b = timed(s.b, Date.now()); return withRent(shelf, !!saved.rent, on => s.mode === 'solo' ? soloBatch(open, on, library, a, s.shown, old, loved) : coupleBatch(open, on, library, a, b, s.shown, old, s.turns, loved, {a: nearTo(titles, s.a.like), b: nearTo(titles, s.b.like)})); };
   const start = (mode: Session['mode']) => { setSession({mode, a: defaultPrefs(), b: defaultPrefs(), shown: [], now: []}); go(services.length ? (mode === 'solo' ? 'me' : HOSTED ? 'together/how' : 'together') : 'services'); };
   const deal = (s: Session) => { const now = batchFor(s).picks.map(({title, ...p}) => ({...p, id: title.id}));
-    setSession({...s, now}); setSaved(x => ({...x, offered: offer(x.offered, now.map(p => p.id))})); go(s.mode === 'solo' ? 'me/picks' : 'together/picks'); scrollTo(0, 0); };
+    setSession({...s, now, one: undefined, night: nightOf(), since: s.now.length || s.shown.length ? s.since ?? Date.now() : Date.now()}); setSaved(x => ({...x, last: {mode: s.mode, a: s.a, b: s.b}, offered: offer(x.offered, now.map(p => p.id))})); go(s.mode === 'solo' ? 'me/picks' : 'together/picks'); scrollTo(0, 0); };
+  // Last time's answers again, in one tap. Still tonight's? Then back to those cards.
+  const last = saved.last && services.length > 0 ? {...saved.last, a: anew(saved.last.a, Date.now(), loved.length > 0), b: anew(saved.last.b, Date.now(), false)} : null;
+  const same = () => { if (!last) return; const on = session && session.now.length > 0 && session.night === nightOf() && session.mode === last.mode && JSON.stringify([session.a, session.b]) === JSON.stringify([saved.last!.a, saved.last!.b]);
+    if (on) go(last.mode === 'solo' ? 'me/picks' : 'together/picks'); else deal({...last, shown: [], now: []}); };
+  /** Another one in its place; the other two stay where they are. */
+  const swap = (t: Title, why: Why) => { if (!session) return;
+    if (why === 'seen' && library[t.id]?.status !== 'watched') mark(t, 'watched');
+    const s = {...session, shown: [...session.shown, t.id], no: [...session.no ?? [], t.id], nots: tighter(session.nots ?? {}, rules(t, why, new Date().getFullYear()))}, rest = session.now.filter(p => p.id !== t.id).map(p => p.id);
+    const p = batchFor({...s, shown: [...s.shown, ...rest]}).picks[0], now = session.now.flatMap(x => x.id !== t.id ? [x] : p ? [{id: p.title.id, label: p.label, reason: p.reason, shared: p.shared}] : []);
+    setSession({...s, now}); if (p) setSaved(x => ({...x, offered: offer(x.offered, [p.title.id])})); };
   const setPrefs = (who: 'a' | 'b', p: Prefs) => { if (session) setSession({...session, [who]: p, shown: [], now: [], turns: false}); };
 
   const shine: Light = (p, i) => { setLit(p); setSpot(i); };
@@ -95,8 +106,8 @@ export function App() {
   else if (path === 'duo') page = <Duo bring={bring} services={services} country={country} light={shine} spot={spot} library={library} mark={mark} offered={ids => setSaved(x => ({...x, offered: offer(x.offered, ids)}))} />;
   else if (session && path === 'together') page = <Questions key="a" couple title="You first. What’s the mood?" sub="Answer for yourself, then hand over. You don’t have to agree." prefs={session.a} set={p => setPrefs('a', p)} hearts button="Next: hand over" next={() => go('together/partner')} />;
   else if (session && path === 'together/partner') page = <Questions key="b" couple title="Now your partner." sub="Pass the device over. What are they in the mood for?" prefs={session.b} set={p => setPrefs('b', p)} button="Find our match" next={() => deal({...session, shown: [], turns: false})} />;
-  else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results titles={titles} rent={!!saved.rent} pool={pool} loved={loved} age={saved.age} light={shine} spot={spot} session={session} services={shelf} library={library} mark={mark} batchFor={batchFor} deal={deal} />;
-  else page = <Home bring={bring} country={country} age={saved.age} pool={pool} light={shine} services={services} start={start} library={library} mark={mark} ask={askAbout(saved)} how={how} moved={MOVED ? (services.length || Object.keys({...library, ...loves, ...owns}).length ? bringLink(saved) : HOME) : ''} />;
+  else if (session && (path === 'me/picks' || path === 'together/picks')) page = <Results titles={titles} rent={!!saved.rent} pool={pool} loved={loved} age={saved.age} light={shine} spot={spot} session={session} services={shelf} library={library} mark={mark} batchFor={batchFor} deal={deal} swap={swap} set={setSession} />;
+  else page = <Home last={last} same={same} bring={bring} country={country} age={saved.age} pool={pool} light={shine} services={services} start={start} library={library} mark={mark} ask={askAbout(saved)} how={how} moved={MOVED ? (services.length || Object.keys({...library, ...loves, ...owns}).length ? bringLink(saved) : HOME) : ''} />;
 
   const TABS: [string, string, IconName][] = [['', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['services', 'Services', 'services']];
   const tab = TABS.findIndex(([p]) => p === path), glowing = !path || path.endsWith('picks') || path === 'duo' || path.startsWith('like/');
@@ -107,7 +118,7 @@ export function App() {
     {!stored && <p class="note" role="alert">This browser isn’t letting TONIGHT save, so your library will be gone when you close it. Private browsing does this.</p>}
     <main key={path} class={side.current}><Country.Provider value={country}><Hearts.Provider value={{loves, love, owns, own: t => setSaved(s => own(s, t)), opened}}>{page}</Hearts.Provider></Country.Provider></main>
     <footer>Where to watch in {COUNTRIES[country].the}: checked {CHECKED}, from <a href={`https://www.justwatch.com/${COUNTRIES[country].watch}`} target="_blank" rel="noopener noreferrer">JustWatch</a> through TMDB. Things move, so check before you settle in.<br />
-      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.17, a prototype</footer>
+      This product uses the TMDB API but is not endorsed or certified by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. Some series details from <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze</a>.<br />TONIGHT 0.18, a prototype</footer>
   </div>;
 }
 
@@ -125,16 +136,17 @@ function hero(pool: Title[], services: string[]) {
   const day = Math.floor(Date.now() / 86_400_000);
   return mine.length < 3 ? [] : [0, 1, 2].map(i => mine[(day * 7 + i * Math.floor(mine.length / 3)) % mine.length]);
 }
-function Home({bring, country, age, pool, services, start, light, moved, library, mark, ask, how}: {bring: () => Brings; country: Code; age: number; ask: Opened | null; how: (o: Opened, was: 'loved' | 'fine' | 'no') => void; pool: Title[]; services: string[]; start: (m: Session['mode']) => void; light: Light; moved: string} & MarkProps) {
+function Home({last, same, bring, country, age, pool, services, start, light, moved, library, mark, ask, how}: {last: Saved['last'] | null; same: () => void; bring: () => Brings; country: Code; age: number; ask: Opened | null; how: (o: Opened, was: 'loved' | 'fine' | 'no') => void; pool: Title[]; services: string[]; start: (m: Session['mode']) => void; light: Light; moved: string} & MarkProps) {
   const three = useMemo(() => hero(pool, services), [pool, services]);
   useEffect(() => light(three.map(t => t.poster), 1), [three]);
   const pair = myPair();
   const going = watching(library).filter(([id, e]) => next(byId.get(id), e)).slice(0, 3);
   return <>{moved && <p class="note moved">TONIGHT has a new address: tonight.dingodigital.app. This one still works for now, but keeps its own library. <a href={moved}>{moved === HOME ? 'Go to the new one' : 'Take your library there'}</a></p>}{pair && <Paired pair={pair} bring={bring} services={services} country={country} />}{ask && <section class="going how"><h3>How was it?</h3><div class="show" data-title={ask.id}><Poster title={ask} /><div><b>You opened {ask.name}.</b>
       <div class="row"><button class="chip" onClick={() => how(ask, 'loved')}><Icon name="heart" />Loved it</button><button class="chip" onClick={() => how(ask, 'fine')}>It was fine</button><button class="chip" onClick={() => how(ask, 'no')}>Didn’t watch</button></div></div></div></section>}
-    <div class="hero"><div><h1 tabIndex={-1}>Less scrolling. More watching.</h1>
+    <div class={'hero' + (last ? ' known' : '')}><div><h1 tabIndex={-1}>Less scrolling. More watching.</h1>
       <p class="lead">Three good picks from the services you already pay for.</p></div>
       <div class="fan" aria-hidden="true">{three.map((t, i) => <div key={t.id} style={{'--i': i - 1}}><Poster title={t} eager /></div>)}</div></div>
+    {last && <button class="last" onClick={same}><Icon name="again" /><span><b>Same as last time</b><span>{last.mode === 'solo' ? summed(last.a) : `Together. You: ${summed(last.a)}. Your partner: ${summed(last.b)}`}</span></span></button>}
     <div class="modes">
       <button class="mode" onClick={() => start('solo')}><span class="ticket"><span class="what"><b>Just Me</b><span>Three picks that fit your mood.</span></span><i>1</i></span></button>
       <button class="mode two" onClick={() => start('couple')}><span class="ticket under" /><span class="ticket"><span class="what"><b>Together</b><span>Something you’ll both want to watch.</span></span><i>2</i></span></button></div>
@@ -171,17 +183,22 @@ function CoverCheck() {
 }
 
 const FLAG = {saved: 'Saved', watching: 'Watching', watched: 'Watched', skip: 'Not for me'};
-function Card({pick, services, place, spot, ...m}: {pick: Pick; services: string[]; place: number; spot: () => void} & MarkProps) {
+function Card({pick, services, place, spot, by, nope, ...m}: {by?: number; nope?: ComponentChildren; pick: Pick; services: string[]; place: number; spot: () => void} & MarkProps) {
   const t = pick.title, st = m.library[t.id]?.status;
   return <article class={'card' + (pick.shared ? ' shared' : '')} data-title={t.id} data-status={st} style={{'--i': place}} onMouseEnter={spot} onFocusCapture={spot}>
     <div class="deal"><Poster title={t} eager />{st && <span key={st} class={'flag ' + st} aria-hidden="true"><Icon name={st} />{(st === 'watched' || st === 'skip') && FLAG[st]}</span>}</div>
     <div class="head"><p class="label">{pick.label}</p><div class="name"><h3>{t.name}</h3><Heart t={t} /></div><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div>
-    {pick.reason && <p class="why">{pick.reason}</p>}<Rental t={t} services={services} /><p class="about">{t.about}</p><Where title={t} services={services} /><Marks title={t} {...m} /></article>;
+    <Ends t={t} by={by} />{pick.reason && <p class="why">{pick.reason}</p>}{nope}<Rental t={t} services={services} /><p class="about">{t.about}</p><Where title={t} services={services} /><Marks title={t} {...m} /></article>;
 }
 
-function Results({titles, rent, pool, loved, age, light, spot, session, services, library, mark, batchFor, deal}: {titles: Title[]; rent: boolean; pool: Title[]; loved: Title[]; age: number; light: Light; spot: number; session: Session; services: string[]; batchFor: (s: Session) => Batch; deal: (s: Session) => void} & MarkProps) {
+/** What tonight's Not tonight has ruled out. Tap one to take it back. */
+function Ruled({nots, set}: {nots: Nots; set: (n: Nots) => void}) {
+  const l = ([['long', nots.long && `Movies up to ${time(nots.long)}`], ['episodes', nots.episodes && `Series up to ${nots.episodes} episode${nots.episodes > 1 ? 's' : ''}`], ['since', nots.since && `From ${nots.since} on`], ['light', nots.light && 'Nothing heavy']] as [keyof Nots, string | undefined][]).filter(x => x[1]);
+  return l.length ? <div class="asked ruled" role="group" aria-label="Not tonight"><b>For the next ones</b>{l.map(([k, s]) => <button key={k} class="chosen" aria-label={`Take back: ${s}`} onClick={() => { const {[k]: _, ...n} = nots; set(n); }}>{s}<Icon name="close" /></button>)}</div> : null;
+}
+function Results({titles, rent, pool: whole, loved, age, light, spot, session, services, library, mark, batchFor, deal, swap, set}: {swap: (t: Title, why: Why) => void; set: (s: Session) => void; titles: Title[]; rent: boolean; pool: Title[]; loved: Title[]; age: number; light: Light; spot: number; session: Session; services: string[]; batchFor: (s: Session) => Batch; deal: (s: Session) => void} & MarkProps) {
   const {byId} = region(useContext(Country));
-  const couple = session.mode === 'couple', {a, b, shown, now} = session;
+  const couple = session.mode === 'couple', {a, b, shown, now, nots} = session, pool = useMemo(() => whole.filter(t => passes(t, nots)), [whole, nots]);
   // Dealt once and then held still: saving, turning down or reloading doesn't reshuffle the cards.
   const picks = now.flatMap(({id, ...p}): Pick[] => { const title = byId.get(id); return title ? [{...p, title}] : []; });
   const row = useRef<HTMLDivElement>(null), posters = picks.map(p => p.title.poster);
@@ -190,16 +207,25 @@ function Results({titles, rent, pool, loved, age, light, spot, session, services
   const slid = () => { const el = row.current; if (!el) return; const w = el.scrollWidth - el.clientWidth; if (w > 0 && picks.length) { const i = Math.round(el.scrollLeft / w * (picks.length - 1)); if (i !== spot) light(posters, i); } };
   const after: Session = {...session, shown: [...shown, ...now.map(p => p.id)]};
   const {left, split} = useMemo(() => { const n = batchFor(after); return {left: n.picks.length + n.left, split: session.turns ? 0 : n.split ?? 0}; }, [session, services, library, pool, loved, rent]);
-  const count = (c: Partial<Prefs>) => { const pa = {...a, ...c}, pb = {...b, ...c}; return [services, ...(rent ? [{rentOnly: services}] : [])].reduce((n, s) => n + (couple ? couplePool(pool, s, library, pa, pb, undefined, loved, {a: nearTo(titles, pa.like), b: nearTo(titles, pb.like)}).both : soloPool(pool, s, library, pa, undefined, loved)).length, 0); };
-  const again = (c: Partial<Session>) => deal({...session, shown: [], now: [], turns: false, ...c}), only = picks.every(p => !p.shared);
+  const count = (c: Partial<Prefs>) => { const pa = timed({...a, ...c}, Date.now()), pb = timed({...b, ...c}, Date.now()); return [services, ...(rent ? [{rentOnly: services}] : [])].reduce((n, s) => n + (couple ? couplePool(pool, s, library, pa, pb, undefined, loved, {a: nearTo(titles, pa.like), b: nearTo(titles, pb.like)}).both : soloPool(pool, s, library, pa, undefined, loved)).length, 0); };
+  const again = (c: Partial<Session>) => deal({...session, shown: [], now: [], turns: false, ...c}), only = picks.every(p => !p.shared), asked = couple ? [a, b] : [a], by = Math.min(...asked.flatMap(p => p.by ?? [])), done = Number.isFinite(by) ? by : undefined;
+  const freed = left === 0 && nots && Object.keys(nots).length ? (x => x.picks.length + x.left)(batchFor({...after, nots: undefined})) : 0;
+  // The cards change under your finger: say what came instead, and keep the keyboard there.
+  const [came, setCame] = useState('');
+  const turn = (t: Title, why: Why) => { const i = now.findIndex(p => p.id === t.id); swap(t, why); setCame(t.name); requestAnimationFrame(() => (row.current?.children[i] ?? row.current?.lastElementChild)?.querySelector<HTMLElement>('.nope summary')?.focus({preventScroll: true})); };
+  const one = session.one ? byId.get(session.one) : undefined, kept = [...shown, ...now.map(p => p.id)].find(id => !session.no?.includes(id) && library[id]?.status === 'saved' && library[id].at > (session.since ?? Infinity));
+  if (one) return <div class={'won' + (couple ? ' blush' : '')}><div class="prize" key={one.id}><Poster title={one} eager /></div><div class="tell"><h2 tabIndex={-1}>This one, tonight.</h2><p class="sub">{library[one.id]?.status === 'saved' ? 'You saved it along the way.' : now.find(p => p.id === one.id)?.shared === false && couple ? 'The first of the last three. It fits what one of you asked for.' : 'The first of the last three. It fits everything you asked for.'}</p>
+    <div class="name"><h3>{one.name}</h3><Heart t={one} /></div><Meta t={one} /><Ends t={one} by={done} /><Rental t={one} services={services} /><p class="about">{one.about}</p><Where title={one} services={services} /><Marks title={one} library={library} mark={mark} /><div class="row"><button class="quiet flat" onClick={() => { set({...session, one: undefined}); scrollTo(0, 0); }}>Back to the three</button></div></div></div>;
   return <div class={'results' + (couple ? ' blush' : '')}>
     <h2 tabIndex={-1}>{!picks.length ? couple ? 'Nothing fits you both.' : 'Nothing fits those answers.' : couple ? 'Tonight, together.' : picks.length === 3 ? 'Your three picks.' : picks.length === 1 ? 'One title fits.' : 'Two titles fit.'}</h2>
     {!services.length ? <p class="sub">Choose at least one streaming service first. <a href="#/services">Choose services</a></p>
       : <div class="answers"><Answers name={couple ? 'You' : undefined} prefs={a} set={a => again({a})} />{couple && <Answers name="Your partner" prefs={b} set={b => again({b})} />}
-        {couple && picks.length > 0 && <p class="sub">{only ? 'These take turns: each fits one of you.' : 'These fit everything you both asked for.'}</p>}</div>}
-    <div class="cards" ref={row} onScroll={slid}>{picks.map((p, i) => <Card key={p.title.id} place={i} spot={() => { if (matchMedia('(min-width:860px)').matches) light(posters, i); }} pick={p} services={services} library={library} mark={mark} />)}</div>
+        {couple && picks.length > 0 && <p class="sub">{only ? 'These take turns: each fits one of you.' : 'These fit everything you both asked for.'}</p>}{nots && <Ruled nots={nots} set={n => set({...session, nots: n})} />}</div>}
+    <p class="unseen" aria-live="polite">{came && `${came} is out for tonight.`}</p>
+    <div class="cards" ref={row} onScroll={slid}>{picks.map((p, i) => <Card key={p.title.id} place={i} spot={() => { if (matchMedia('(min-width:860px)').matches) light(posters, i); }} by={done} nope={<NotTonight t={p.title} asked={asked} swap={w => turn(p.title, w)} />} pick={p} services={services} library={library} mark={mark} />)}</div>
+    {shown.length >= 6 && picks.length > 0 && <div class="decide"><button class="quiet" onClick={() => { set({...session, one: kept ?? now[0].id}); scrollTo(0, 0); }}>Just choose one for {couple ? 'us' : 'me'}</button></div>}
     {services.length > 0 && left === 0 && <div class="note" role="status"><b>{picks.length ? couple && !session.turns ? 'That’s everything that fits you both.' : 'That’s everything that fits.' : 'No titles on your services match.'}</b> Try one of these:
-      <div class="chips">{split > 0 && <button class="chip" onClick={() => deal({...after, turns: true})}>Take turns, one for each of you ({split})</button>}{loosen(count, couple ? [a, b] : [a]).map(o => <button key={o.label} class="chip" onClick={() => again({a: {...a, ...o.change}, b: {...b, ...o.change}})}>{o.label} ({o.total})</button>)}
+      <div class="chips">{split > 0 && <button class="chip" onClick={() => deal({...after, turns: true})}>Take turns, one for each of you ({split})</button>}{freed > 0 && <button class="chip" onClick={() => deal({...after, nots: undefined})}>Allow what you ruled out tonight ({freed})</button>}{loosen(count, couple ? [a, b] : [a]).map(o => <button key={o.label} class="chip" onClick={() => again({a: {...a, ...o.change}, b: {...b, ...o.change}})}>{o.label} ({o.total})</button>)}
         {shown.length > 0 && <button class="chip" onClick={() => again({})}>Start again from the top</button>}<a class="chip" href="#/services">{age < 3 ? 'Change the age limit or services' : 'Add a service'}</a></div></div>}
     <div class="dock pair"><button class="quiet" onClick={() => go(couple ? 'together' : 'me')}><Icon name="back" />Answers</button>
       {left > 0 && <button class="primary" onClick={() => deal(after)}>{left >= 3 ? 'Three more' : left === 1 ? 'One more' : 'Two more'}</button>}</div></div>;

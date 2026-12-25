@@ -23,10 +23,11 @@ export class Room extends DurableObject {
         const {titles} = region(room.country ?? 'US');
         if (action === 'join') { rules.join(room, key, rules.brings(body, byId)); who = 1; }
         else who = rules.seat(room, key);
-        if (action === 'answer') rules.answer(room, who, rules.prefsFrom(body.prefs, byId), titles);
+        if (action === 'answer') rules.answer(room, who, rules.prefsFrom(body.prefs, byId), titles, Date.now());
         if (action === 'vote') rules.vote(room, who, body.round, body.id, body.vote);
-        if (action === 'more') rules.more(room, body.round, titles);
-        if (action === 'split') rules.split(room, body.round, titles);
+        if (action === 'more') rules.more(room, body.round, titles, Date.now());
+        if (action === 'choose') rules.choose(room, body.round, titles, Date.now());
+        if (action === 'split') rules.split(room, body.round, titles, Date.now());
         if (action === 'keep') rules.keep(room, who);
         if (action === 'part') rules.part(room);
         if (action === 'again') { rules.again(room, who, rules.brings(body, byId), body.services, body.country, body.rent); who = rules.seat(room, key); }
@@ -52,7 +53,7 @@ const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 /** Long enough that nobody finds a room by trying. */
 const code = () => [...crypto.getRandomValues(new Uint8Array(40))].filter(b => b < 248).slice(0, 12).map(b => LETTERS[b % 31]).join('');
 const json = (status, body) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
-const ACTIONS = ['join', 'answer', 'vote', 'more', 'split', 'leave', 'keep', 'part', 'again'];
+const ACTIONS = ['join', 'answer', 'vote', 'more', 'choose', 'split', 'leave', 'keep', 'part', 'again'];
 
 /** POST /api/rooms opens one; GET /api/rooms/<code> looks; POST /api/rooms/<code>/<action> acts. The phone's key is in Authorization. */
 export async function api(request, env) {

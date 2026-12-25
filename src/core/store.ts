@@ -1,17 +1,19 @@
 // What this browser remembers. Carries over services and history from the v0.3 to v0.7 prototypes.
 import {guess, isCode, type Code} from './where';
+import type {Nots} from './evening';
 import {SERVICES, asPrefs, type Known, type Library, type Loves, type Prefs, type Status, type Title} from './types';
 
 const KEY = 'tonight_v1', SESSION = 'tonight_session';
 /** `services` holds every one ever chosen; what counts are the ones in `country`. */
-export interface Saved { country: Code; services: string[]; library: Library; loves: Loves; /** On disc, or bought. */ owns: Loves; age: number; /** Offer some titles to rent as well. */ rent?: boolean; offered: Offered; opened?: Opened }
+export interface Saved { country: Code; services: string[]; library: Library; loves: Loves; /** On disc, or bought. */ owns: Loves; age: number; /** Offer some titles to rent as well. */ rent?: boolean; offered: Offered; opened?: Opened; /** The answers picks were last asked for with. */ last?: Last }
+export interface Last { mode: 'solo' | 'couple'; a: Prefs; b: Prefs }
 /** The last title opened on a service, to ask about on another evening. */
 export type Opened = Known & {id: string; night: number};
 /** What was offered: tonight, and on the evenings before (title id to evening). */
 export interface Offered { night: number; tonight: string[]; before: Record<string, number> }
 /** A card as it was dealt. */
 export interface Dealt { id: string; label: string; reason: string; shared: boolean }
-export interface Session { mode: 'solo' | 'couple'; a: Prefs; b: Prefs; shown: string[]; now: Dealt[]; /** Together: once nothing fits both, titles for one of you, in turns. Only after you say so. */ turns?: boolean }
+export interface Session { mode: 'solo' | 'couple'; a: Prefs; b: Prefs; shown: string[]; now: Dealt[]; /** Together: once nothing fits both, titles for one of you, in turns. Only after you say so. */ turns?: boolean; /** The evening of the last deal, and what was turned down in it. */ night?: number; nots?: Nots; /** Turned down tonight, by name. */ no?: string[]; /** When this one began. */ since?: number; /** One title, because choosing didn't work. */ one?: string }
 
 const parse = (s: string | null) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 export function read(area: () => Storage, key: string) { try { return parse(area().getItem(key)); } catch { return null; } }
@@ -24,6 +26,7 @@ export function load(titles: Title[]): Saved {
   const v = read(local, KEY);
   // Before 0.13 everything was about the US.
   if (v) return {country: isCode(v.country) ? v.country : strings(v.services).length ? 'US' : guess(), services: strings(v.services).filter(s => SERVICES.includes(s)), library: v.library && typeof v.library === 'object' ? v.library : {}, loves: v.loves && typeof v.loves === 'object' ? v.loves : {}, owns: v.owns && typeof v.owns === 'object' ? v.owns : {}, ...(typeof v.opened?.id === 'string' && Number.isInteger(v.opened.night) ? {opened: v.opened} : {}),
+    ...((v.last?.mode === 'solo' || v.last?.mode === 'couple') && v.last.a && v.last.b ? {last: {mode: v.last.mode, a: asPrefs(v.last.a), b: asPrefs(v.last.b)}} : {}),
     ...(v.rent === true ? {rent: true} : {}), age: [0, 1, 2].includes(v.age) ? v.age : 3, offered: v.offered && Array.isArray(v.offered.tonight) && v.offered.before ? v.offered : none()};
   return migrate(titles, read(local, 'tonight_v03_services') ?? read(local, 'tonight_v02_services'), read(local, 'tonight_v03_history') ?? read(local, 'tonight_v02_history'));
 }
@@ -68,5 +71,5 @@ export function askAbout(s: Saved, night = nightOf()): Opened | null {
   return o && o.night < night && night - o.night <= 7 && !s.loves[o.id] && (!st || st === 'saved') ? o : null;
 }
 export const save = (s: Saved) => write(local, KEY, s);
-export const loadSession = (): Session | null => { const s = read(session, SESSION); return s && s.a && s.b && Array.isArray(s.shown) && Array.isArray(s.now) ? {...s, a: asPrefs(s.a), b: asPrefs(s.b)} : null; };
+export const loadSession = (): Session | null => { const s = read(session, SESSION); return s && s.a && s.b && Array.isArray(s.shown) && Array.isArray(s.now) ? {...s, a: asPrefs(s.a), b: asPrefs(s.b), ...(s.night === nightOf() ? {} : {nots: undefined})} : null; };
 export const saveSession = (s: Session) => write(session, SESSION, s);

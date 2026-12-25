@@ -2,11 +2,11 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'preact/hooks';
 import {region} from './data';
 import {COUNTRIES, type Code} from './core/where';
-import type {Brings, View, Vote} from './core/room';
+import {ROUNDS, type Brings, type View, type Vote} from './core/room';
 import {defaultPrefs, type Title} from './core/types';
 import {Icon} from './icons';
 import {Poster} from './Poster';
-import {Asked, Country, Heart, Marks, Meta, Rental, Questions, Where, go, type Light, type MarkProps} from './bits';
+import {Asked, Country, Ends, Heart, Marks, Meta, Rental, Questions, Where, go, type Light, type MarkProps} from './bits';
 
 /** Two phones need the server; the downloaded file has none. */
 export const HOSTED = location.protocol.startsWith('http');
@@ -164,11 +164,12 @@ export function Duo({bring, services, country, light, spot, library, mark, offer
 
   const three = v.left >= 3 ? 'Three more' : v.left === 1 ? 'One more' : 'Two more';
   const turns = !v.left && v.split > 0;
-  const onward = (first: boolean) => <div class="row">{turns && <button class={first ? 'primary' : 'quiet flat'} disabled={busy} onClick={() => act('split', {round: v.round})}>Take turns</button>}{v.left > 0 && <button class={first ? 'primary' : 'quiet flat'} disabled={busy} onClick={() => act('more', {round: v.round})}>{three}</button>}<button class="quiet flat" onClick={() => setEditing(true)}>Change my answers</button>{out}</div>;
+  const choose = v.round >= ROUNDS && v.left > 0 && <button class="quiet flat" disabled={busy} onClick={() => act('choose', {round: v.round})}>Just choose one for us</button>;
+  const onward = (first: boolean) => <div class="row">{turns && <button class={first ? 'primary' : 'quiet flat'} disabled={busy} onClick={() => act('split', {round: v.round})}>Take turns</button>}{v.left > 0 && <button class={first ? 'primary' : 'quiet flat'} disabled={busy} onClick={() => act('more', {round: v.round})}>{three}</button>}{first && picks.length > 0 && choose}<button class="quiet flat" onClick={() => setEditing(true)}>Change my answers</button>{out}</div>;
 
   if (won) { const kind = (v.result as {kind: string}).kind; return <div class="blush won"><div class="prize" key={won.id}><Poster title={won} eager /></div>
-    <div class="tell"><h2 tabIndex={-1}>{kind === 'yes' ? 'You both said yes.' : kind === 'close' ? 'One yes, one maybe.' : 'Two maybes.'}</h2><p class="sub">{kind === 'yes' ? 'That’s tonight sorted.' : kind === 'close' ? 'No shared yes, so this is the closest you got.' : 'Nobody said no to this one.'}</p>
-      <div class="name"><h3>{won.name}</h3><Heart t={won} /></div><Meta t={won} /><Rental t={won} services={v.services} /><p class="about">{won.about}</p><Country.Provider value={v.country}><Where title={won} services={v.services} shared /></Country.Provider><Marks title={won} library={library} mark={mark} /><Keep v={v} me={me} busy={busy} act={act} />{note}<h4>Not feeling it after all?</h4>{onward(false)}</div></div>; }
+    <div class="tell"><h2 tabIndex={-1}>{kind === 'chosen' ? 'This one, tonight.' : kind === 'yes' ? 'You both said yes.' : kind === 'close' ? 'One yes, one maybe.' : 'Two maybes.'}</h2><p class="sub">{kind === 'chosen' ? 'You couldn’t settle, so here’s the next best that fits. Neither of you has seen it yet.' : kind === 'yes' ? 'That’s tonight sorted.' : kind === 'close' ? 'No shared yes, so this is the closest you got.' : 'Nobody said no to this one.'}</p>
+      <div class="name"><h3>{won.name}</h3><Heart t={won} /></div><Meta t={won} /><Ends t={won} by={v.mine.by} /><Rental t={won} services={v.services} /><p class="about">{won.about}</p><Country.Provider value={v.country}><Where title={won} services={v.services} shared /></Country.Provider><Marks title={won} library={library} mark={mark} /><Keep v={v} me={me} busy={busy} act={act} />{note}<h4>Not feeling it after all?</h4>{onward(false)}</div></div>; }
 
   if (!picks.length || v.result) return <div class="blush"><h2 tabIndex={-1}>{picks.length ? 'No match in these three.' : 'Nothing fits you both.'}</h2>
     <p class="sub">{turns ? `${picks.length ? 'That’s everything that fits you both. ' : ''}${v.split} ${picks.length ? 'more ' : ''}${v.split === 1 ? 'title fits' : 'titles fit'} one of you: take turns, or change your answers.` : !picks.length || !v.left ? 'That’s everything that fits your answers. One of you could change theirs.' : 'Each of them got a no from someone. Try the next three.'}</p>{note}{onward(true)}</div>;
@@ -186,7 +187,7 @@ export function Duo({bring, services, country, light, spot, library, mark, offer
     <div class="cards" ref={row} onScroll={slid}>{picks.map((p, i) => { const t = p.title, x = votes[t.id]; return <article key={t.id} class={'card' + (p.side === 'both' ? ' shared' : '')} data-title={t.id} data-vote={x} style={{'--i': i}} onMouseEnter={() => { if (matchMedia('(min-width:860px)').matches) light(posters, i); }}>
       <div class="deal"><Poster title={t} eager />{x && <span key={x} class="flag watched" aria-hidden="true"><Icon name={x} />{NAME[x]}</span>}</div>
       <div class="votes" role="group" aria-label={`Your vote on ${t.name}`}>{(['no', 'maybe', 'yes'] as const).map(y => <button key={y} data-vote={y} aria-pressed={x === y} onClick={() => cast(t, i, y)}><Icon name={y} />{NAME[y]}</button>)}</div>
-      <div class="head"><p class="label">{p.label}</p><h3>{t.name}</h3><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div>
+      <div class="head"><p class="label">{p.label}</p><h3>{t.name}</h3><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div><Ends t={t} by={v.mine!.by} />
       <p class="why">{p.side === 'both' ? 'Fits everything you both asked for.' : p.side === 'me' ? 'Your turn: this one fits what you asked for.' : 'Their turn: this one fits what they asked for.'}{p.why && ' ' + p.why}</p><Rental t={t} services={v.services} /><p class="about">{t.about}</p><Country.Provider value={v.country}><Where title={t} services={v.services} shared /></Country.Provider></article>; })}</div>
     <div class="row last"><button class="quiet flat" onClick={() => setEditing(true)}>Change my answers</button>{out}</div></div>;
 }

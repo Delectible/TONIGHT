@@ -1,14 +1,15 @@
 // Pieces more than one page uses.
 import {createContext, type ComponentChildren} from 'preact';
-import {useContext, useLayoutEffect, useMemo, useRef, useState} from 'preact/hooks';
+import {useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'preact/hooks';
 import {byId, elsewhere, region} from './data';
 import {search, type Role} from './core/search';
 import {word} from './core/cinema';
 import {Poster} from './Poster';
 import {COUNTRIES, findOn, isFree, type Code} from './core/where';
 import {MINE, type load} from './core/store';
+import {clock, episodes, finishes, reasons, type Why} from './core/evening';
 import {short, start, type At} from './core/series';
-import {FAVORITES, GENRES, MOODS, MOST_GENRES, type Known, type Loves, type Prefs, type Status, type Title} from './core/types';
+import {FAVORITES, GENRES, MOODS, MOST_GENRES, isShort, total, type Known, type Loves, type Prefs, type Status, type Title} from './core/types';
 import {Icon, type IconName} from './icons';
 import {Logo} from './logos';
 
@@ -26,9 +27,9 @@ export const kind = (t: {type: string}) => t.type === 'TV' ? 'series' : 'movie';
 export type Light = (posters: string[], spot: number) => void;
 export function Choice<T extends string | number>({label, options, value, set, icons, slide, even, extra}: {extra?: ComponentChildren; even?: boolean; label: string; options: [T, string][]; value: T; set: (v: T) => void; icons?: boolean; slide?: boolean}) {
   return <fieldset><legend>{label}</legend><div class={slide ? 'slide' : even ? 'chips even' : 'chips'} style={slide ? {'--n': options.length, '--at': options.findIndex(([v]) => v === value)} : undefined}>
-    {options.map(([v, l]) => <button key={v} type="button" class="chip" aria-pressed={v === value} onClick={() => set(v)}>{icons && v !== 'Any' && <Icon name={v as IconName} />}{l}</button>)}{extra}</div></fieldset>;
+    {options.map(([v, l]) => <button key={v} type="button" class="chip" aria-pressed={v === value} onClick={() => set(v)}>{icons && v !== 'Any' && <Icon name={v as IconName} />}{l}</button>)}{!slide && extra}</div>{slide && extra}</fieldset>;
 }
-const KINDS: [Prefs['type'], string][] = [['Either', 'Either'], ['Movie', 'Movie'], ['TV', 'Series']];
+const KINDS: [Prefs['type'], string][] = [['Either', 'Either'], ['Movie', 'Movie'], ['TV', 'Series'], ['Short', 'Short series']];
 const TIMES: [number, string][] = [[30, '30 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours']];
 type Part = {prefs: Prefs; set: (p: Prefs) => void; /** Just Me: favorites can take the place of a mood. In Together they'd tell the other person what you love. */ solo?: boolean; hearts?: boolean};
 const Mood = ({prefs, set, solo}: Part) => { const n = Object.keys(useContext(Hearts).loves).length, on = prefs.mood === FAVORITES; return <Choice icons even label="Mood" options={[['Any', 'Any mood'], ...MOODS.map((m): [string, string] => [m, m])]} value={prefs.mood} set={mood => set({...prefs, mood})}
@@ -36,8 +37,9 @@ const Mood = ({prefs, set, solo}: Part) => { const n = Object.keys(useContext(He
 /** Up to two, and both must fit. A third takes the place of the first. */
 const Genre = ({prefs, set}: Part) => <fieldset aria-label="Genre"><legend>Genre <small>{prefs.genres.length === MOST_GENRES ? 'Both must fit' : 'Up to two, or none for any'}</small></legend><div class="chips even">
   {GENRES.map(g => { const on = prefs.genres.includes(g); return <button key={g} type="button" class="chip" aria-pressed={on} onClick={() => set({...prefs, genres: on ? prefs.genres.filter(x => x !== g) : [...prefs.genres, g].slice(-MOST_GENRES)})}>{g}</button>; })}</div></fieldset>;
-const Kinds = ({prefs, set}: Part) => <Choice slide label="Movie or series" options={KINDS} value={prefs.type} set={type => set({...prefs, type})} />;
-const Time = ({prefs, set}: Part) => <Choice slide label="Time, for the movie or one episode" options={TIMES} value={prefs.limit} set={limit => set({...prefs, limit})} />;
+const Kinds = ({prefs, set}: Part) => <Choice slide label="Movie or series" options={KINDS} value={prefs.type} set={type => set({...prefs, type})} extra={prefs.type === 'Short' && <p class="hint">Finished, and ten hours or less in all. Done in a weekend.</p>} />;
+const Time = ({prefs, set}: Part) => { const l = finishes(Date.now()), by = prefs.by; return <><Choice slide label="Time, for the movie or one episode" options={TIMES} value={prefs.limit} set={limit => set({...prefs, limit})} />
+  <label class="by">Done by <select value={by ?? ''} onChange={e => set({...prefs, by: +e.currentTarget.value || undefined})}><option value="">Any time</option>{(by && !l.includes(by) ? [by, ...l] : l).map(m => <option key={m} value={m}>{clock(m)}</option>)}</select></label></>; };
 
 /** Together: begin with a title you love. `hearts`: only when it's your own phone, or the other person would see them. */
 function Start({prefs, set, hearts}: Part) {
@@ -50,11 +52,15 @@ function Start({prefs, set, hearts}: Part) {
 }
 /** What someone asked for, in their own words. Tap one to change it. */
 const PARTS = {like: Start, mood: Mood, genres: Genre, type: Kinds, limit: Time};
+type Said = [keyof typeof PARTS, string, boolean];
+/** The answers, each in a few words, and whether it was a choice at all. */
+const says = (prefs: Prefs): Said[] => [...(prefs.like ? [['like', `Like ${byId.get(prefs.like)?.name ?? 'your title'}`, true] as Said] : []), ['mood', prefs.mood === 'Any' ? 'Any mood' : prefs.mood === FAVORITES ? 'Like my favorites' : prefs.mood, prefs.mood !== 'Any'], ['genres', prefs.genres.join(' and ') || 'Any genre', prefs.genres.length > 0],
+  ['type', {Either: 'Movies and series', Movie: 'Movies', TV: 'Series', Short: 'Short series'}[prefs.type], prefs.type !== 'Either'], ['limit', [prefs.limit < 180 || !prefs.by ? 'Up to ' + (prefs.limit === 180 ? '3 hours' : time(prefs.limit)) : '', prefs.by ? `Done by ${clock(prefs.by)}` : ''].filter(Boolean).join(', '), prefs.limit < 180 || !!prefs.by]];
+export const summed = (p: Prefs) => says(p).filter(s => s[2]).map((s, i) => i && (s[0] === 'type' || s[0] === 'limit') ? s[1].replace(/^./, c => c.toLowerCase()) : s[1]).join(', ') || 'Any mood, movies and series';
 export function Asked({name, prefs, tap, on, brief}: {brief?: boolean; name?: string; prefs: Prefs; tap: (part: keyof typeof PARTS) => void; on?: string}) {
-  const says: [keyof typeof PARTS, string, boolean][] = [...(prefs.like ? [['like', `Like ${byId.get(prefs.like)?.name ?? 'your title'}`, true] as [keyof typeof PARTS, string, boolean]] : []), ['mood', prefs.mood === 'Any' ? 'Any mood' : prefs.mood === FAVORITES ? 'Like my favorites' : prefs.mood, prefs.mood !== 'Any'], ['genres', prefs.genres.join(' and ') || 'Any genre', prefs.genres.length > 0],
-    ['type', {Either: 'Movies and series', Movie: 'Movies', TV: 'Series'}[prefs.type], prefs.type !== 'Either'], ['limit', prefs.limit === 180 ? 'Up to 3 hours' : 'Up to ' + time(prefs.limit), prefs.limit < 180]];
-  if (brief && !says.some(s => s[2])) return null;
-  return <div class="asked" role="group" aria-label={name ? `${name} asked for` : 'You asked for'}>{name && <b>{name}</b>}{says.filter(s => !brief || s[2]).map(([k, l, chosen]) => <button key={k} class={chosen ? 'chosen' : ''} aria-expanded={on === undefined ? undefined : on === k} onClick={() => tap(k)}>{k === 'mood' && chosen && <Icon name={prefs.mood as IconName} />}{l}</button>)}</div>;
+  const said = says(prefs);
+  if (brief && !said.some(s => s[2])) return null;
+  return <div class="asked" role="group" aria-label={name ? `${name} asked for` : 'You asked for'}>{name && <b>{name}</b>}{said.filter(s => !brief || s[2]).map(([k, l, chosen]) => <button key={k} class={chosen ? 'chosen' : ''} aria-expanded={on === undefined ? undefined : on === k} onClick={() => tap(k)}>{k === 'mood' && chosen && <Icon name={prefs.mood as IconName} />}{l}</button>)}</div>;
 }
 export function Answers({name, prefs, set}: {name?: string} & Part) {
   const [on, setOn] = useState<keyof typeof PARTS | ''>(''), Part = on && PARTS[on];
@@ -109,10 +115,22 @@ export function Where({title: t, services, shared, cinema}: {title: Title; servi
 }
 /** A pick you'd have to rent has to say so. */
 export const Rental = ({t, services}: {t: Title; services: string[]}) => services.length > 0 && t.rent.length > 0 && !t.subs.some(s => services.includes(s)) ? <p class="rental"><b>To rent, for an extra cost.</b> Not included with your services. On {listed(t.rent.slice(0, 3))}.</p> : null;
-export const Meta = ({t}: {t: Title}) => <p class="meta">{t.year} {kind(t)}{t.minutes > 0 && <>, {time(t.minutes)}{t.type === 'TV' ? ' an episode' : ''}</>}{t.cert && <> <span class="cert">{t.cert}</span></>}</p>;
+export const Meta = ({t}: {t: Title}) => <p class="meta">{t.year} {kind(t)}{t.minutes > 0 && <>, {time(t.minutes)}{t.type === 'TV' ? ' an episode' : ''}</>}{isShort(t) && <>, {episodes(t) === 1 ? '1 episode' : `${episodes(t)} episodes`}, {time(total(t))} in all</>}{t.cert && <> <span class="cert">{t.cert}</span></>}</p>;
 const DID: Record<Role, string> = {actor: 'Actor', director: 'Director', producer: 'Producer'};
 /** One title in a list, with everything about it. `cinema`: since when, for one that's playing. */
 export function Found({t, roles, services, cinema, ...m}: {t: Title; roles?: Role[]; services: string[]; cinema?: string} & MarkProps) {
   return <article class="result" data-title={t.id}><Poster title={t} /><div><div class="name"><h3>{t.name}</h3><Heart t={t} /></div><Meta t={t} />{roles && <p class="role">{roles.map(x => DID[x]).join(', ')}</p>}
     {!roles && <p class="meta">{t.directors.length > 0 && <>Directed by {t.directors.slice(0, 2).join(', ')}. </>}{t.actors.length > 0 && `With ${t.actors.slice(0, 3).join(', ')}.`}</p>}{cinema && t.about && <p class="about">{t.about}</p>}<Where title={t} services={services} cinema={cinema} /><Marks title={t} {...m} /></div></article>;
+}
+/** When it's over if you start now. It moves on while the page is open. */
+export function Ends({t, by}: {t: Title; by?: number}) {
+  const [now, tick] = useState(Date.now());
+  useEffect(() => { const f = () => { if (!document.hidden) tick(Date.now()); }, i = setInterval(f, 20_000); document.addEventListener('visibilitychange', f); return () => { clearInterval(i); document.removeEventListener('visibilitychange', f); }; }, []);
+  if (!t.minutes) return null;
+  const end = now + t.minutes * 60_000;
+  return <p class="ends"><Icon name="clock" /><span>{t.type === 'TV' ? 'One episode ends' : 'Ends'} at <b>{clock(end)}</b> if you start now{by && end > by ? <>, later than your {clock(by)}</> : ''}.</span></p>;
+}
+/** Not this one, tonight. Why is optional, but it helps the rest. */
+export function NotTonight({t, asked, swap}: {t: Title; asked: Prefs[]; swap: (why: Why) => void}) {
+  return <details class="nope"><summary>Not tonight</summary><p class="hint">Why? The next picks listen, until tomorrow.</p><div class="chips" role="group" aria-label={`Why not ${t.name}`}>{reasons(t, asked, new Date().getFullYear()).map(([w, l]) => <button key={w} class="chip" onClick={() => swap(w)}>{l}</button>)}</div></details>;
 }

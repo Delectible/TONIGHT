@@ -183,6 +183,21 @@ Together. A heart and Not for me exclude each other; the last tap counts.
 - No notification: Home asks when it's opened or looked at, and every 15 seconds.
 - A state's name must never be a vote's ("no"): a test looks for those.
 
+## A quicker evening (`evening.ts`)
+- **Same as last time:** `Saved.last` holds the answers of the last deal. The same
+  evening it goes back to the cards; later it deals. A time to be done by means the
+  same time on the clock, and falls away if that's nearly now or half a day off.
+- **Done by** (`Prefs.by`) is a moment, not a length, and turned into one with
+  `timed()` at every deal. In a room the server's clock counts.
+- **Not tonight** swaps one card. What it rules out (`Session.nots`) is clearly
+  shorter or newer, never by a minute or a year, and ends with the evening. Not on
+  two phones: it would tell the other one your vote.
+- **Just choose one**, from the third three on. Just Me: what you saved on the way,
+  else the first of the last three. Two phones: by then every title has a No from
+  someone (or it would have won), so it's the next best, unseen (`choose`).
+- **Short series:** ended, and ten hours or less in all (`isShort`).
+- One `role=status` per page is what older tests expect; use `aria-live` for more.
+
 ## Inside the Dingo Digital app, apart from other sites
 dingodigital.app wants to be cross-origin isolated in Chromium. For that the page
 sends `Cross-Origin-Embedder-Policy: credentialless`, but only in a frame and only

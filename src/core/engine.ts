@@ -1,7 +1,7 @@
 // Picks titles. Pure: no screen, no storage. The rules are in docs/NOTES.md.
 import {likeness, type Like, type Near, type Piece} from './like';
 import {taste, type Taste} from './taste';
-import {FAVORITES, type Library, type Prefs, type Title} from './types';
+import {FAVORITES, isShort, type Library, type Prefs, type Title} from './types';
 
 export interface Pick { title: Title; label: string; reason: string; shared: boolean }
 /** `split`: Together only, how many titles are left that fit just one of you. */
@@ -9,7 +9,7 @@ export interface Batch { picks: Pick[]; left: number; total: number; split?: num
 
 const genreOk = (t: Title, p: Prefs) => p.genres.every(g => t.genres.includes(g));
 const moodOk = (t: Title, p: Prefs) => p.mood === 'Any' || p.mood === FAVORITES || t.moods.includes(p.mood);
-const typeOk = (t: Title, p: Prefs) => p.type === 'Either' || p.type === t.type;
+const typeOk = (t: Title, p: Prefs) => p.type === 'Either' || (p.type === 'Short' ? isShort(t) : p.type === t.type);
 const fits = (t: Title, p: Prefs, near?: Near) => genreOk(t, p) && moodOk(t, p) && typeOk(t, p) && (!near || near.to.has(t.id));
 /** Your services; or what's only to rent for someone with those; or anywhere. */
 export type Shelf = string[] | {rentOnly: string[]} | null;
@@ -138,7 +138,7 @@ export function coupleBatch(titles: Title[], services: Shelf, lib: Library, a: P
 }
 /** "Like Superbad: high school and outsiders." */
 export const nearReason = (t: Title, near: Nears) => likes(t, near).map(l => `Like ${l.from.name}: ${listed([...l.shared, ...l.people, ...l.genres.map(g => g.toLowerCase())].slice(0, 3))}.`).join(' ');
-const wish = (p: Prefs, near?: Near) => `${p.mood === 'Any' ? '' : p.mood.toLowerCase() + ' '}${p.genres.length ? p.genres.join(' and ') + ' ' : ''}${p.type === 'TV' ? 'series' : p.type === 'Movie' ? 'movie' : 'title'}${near ? ` like ${near.from.name}` : ''}`;
+const wish = (p: Prefs, near?: Near) => `${p.mood === 'Any' ? '' : p.mood.toLowerCase() + ' '}${p.genres.length ? p.genres.join(' and ') + ' ' : ''}${p.type === 'Short' ? 'short series' : p.type === 'TV' ? 'series' : p.type === 'Movie' ? 'movie' : 'title'}${near ? ` like ${near.from.name}` : ''}`;
 const an = (s: string) => (/^[aeiou]/i.test(s) ? 'an ' : 'a ') + s;
 const covers = (got: Prefs, missed: Prefs, n1?: Near, n2?: Near) => `Covers the wish for ${an(wish(got, n1))}, not ${an(wish(missed, n2))}.`;
 function moodReason(t: Title, a: Prefs, b: Prefs) {
@@ -151,6 +151,7 @@ export function loosen(count: (change: Partial<Prefs>) => number, prefs: Prefs[]
   const now = count({}), out: {label: string; change: Partial<Prefs>; total: number}[] = [];
   const add = (use: boolean, label: string, change: Partial<Prefs>) => { if (use) { const total = count(change); if (total > now) out.push({label, change, total}); } };
   add(prefs.some(p => p.like), 'Without the titles you started from', {like: undefined});
+  add(prefs.some(p => p.by), 'No finishing time', {by: undefined});
   add(prefs.some(p => p.limit < 180), 'Allow up to 3 hours', {limit: 180});
   add(prefs.some(p => p.type !== 'Either'), 'Movies and series', {type: 'Either'});
   add(prefs.some(p => p.mood !== 'Any'), 'Any mood', {mood: 'Any'});

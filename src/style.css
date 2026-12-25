@@ -142,3 +142,13 @@ main.fwd{animation:from-right .32s var(--out)}main.bwd{animation:from-left .32s 
 @media(max-width:430px){.same{grid-template-columns:auto 1fr}.same .primary{grid-column:1/-1}}
 .keep{background:var(--velvet);border-radius:14px;padding:14px 16px;margin:22px 0;max-width:560px}.keep p{margin:0}.keep .icon{color:var(--blush);vertical-align:-5px;margin-right:8px}.keep button{margin-top:12px}.keep .quiet{background:var(--lift)}
 .yours p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0}.yours .icon{color:var(--bulb)}
+
+/* A quicker evening */
+.last{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;width:100%;max-width:640px;text-align:left;background:var(--velvet);border-radius:14px;padding:13px 16px;margin:0 0 18px;transition:transform .25s var(--spring),background .2s}.last:hover{background:var(--lift)}.last:active{transform:scale(.98)}.last .icon{color:var(--pick);width:26px;height:26px}.last b,.last span span{display:block}.last span span{color:var(--haze);font-size:15px;line-height:1.35;margin-top:2px}
+.by{display:flex;align-items:center;gap:12px;font-weight:600;margin:-8px 0 26px}.by select{font:inherit;color:var(--screen);border:0;border-radius:12px;min-height:48px;padding:10px 42px 10px 16px;-webkit-appearance:none;appearance:none;background:var(--velvet) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cfc3ea' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") right 12px center/20px no-repeat}.by option{color:#1b1130;background:#fff}.slide .chip{text-align:center;justify-content:center}.change .by{margin:10px 0 4px}.slide+.hint{margin:10px 0 0}
+.ends{display:flex;gap:8px;margin:8px 0;font-size:15px;line-height:1.4;color:var(--haze)}.ends .icon{flex:none;width:19px;height:19px;margin-top:1px}.ends b{color:var(--screen)}
+.nope{margin:10px 0}.nope summary{width:fit-content;padding:8px 0;cursor:pointer;color:var(--haze)}.nope .hint{margin:0 0 8px}.nope .chips{margin:0}
+.ruled{margin-top:8px}.ruled .icon{width:15px;height:15px}.decide{margin:18px 0}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+@media(max-width:699px){.hero.known .lead{display:none}.hero.known .fan{display:none}.hero.known{margin-bottom:20px}}
+@media(min-width:860px){.results .decide{order:3}}
