@@ -70,8 +70,8 @@
 38. [x] → 0.17.0 · 2026-12-25 · 3a54c6a. Mark movies you own, and they can be picked.
 39. [x] → 0.17.0 · 2026-12-25 · 3a54c6a. Ready for a cross-origin isolated dingodigital.app;
    trailers keep playing there (asked by the hub).
-40. [~] 0.18.0, waits for a push. Quick in, quick out: same as last time in one
+40. [x] → 0.18.0 · 2026-12-25 · 90668e6. Quick in, quick out: same as last time in one
    tap, and one title when choosing doesn't work.
-41. [~] 0.18.0, waits for a push. Not tonight: say why, and the next ones listen.
-42. [~] 0.18.0, waits for a push. Fits your time: when it ends, done by a time,
+41. [x] → 0.18.0 · 2026-12-25 · 90668e6. Not tonight: say why, and the next ones listen.
+42. [x] → 0.18.0 · 2026-12-25 · 90668e6. Fits your time: when it ends, done by a time,
    and short series.

@@ -251,3 +251,7 @@ page offers this (Luca keeps that address for now).
 - A phone's key is in localStorage (`tonight_room`), the link holds only the room
   code. An app on an iPhone's home screen keeps its own storage: a link opens in
   Safari instead.
+
+## After a deploy
+For some seconds the old page may still be served. Check the version in the footer
+before starting the live tests, or they test the old one.
