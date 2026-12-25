@@ -68,3 +68,5 @@
    the country you watch in.
 37. [x] -> 0.15.1, 2026-12-24. Opens inside the Dingo Digital app, and in no other page.
 38. [~] 0.17.0, waits for a push. Mark movies you own, and they can be picked.
+39. [~] 0.17.0, waits for a push. Ready for a cross-origin isolated dingodigital.app;
+   trailers keep playing there (asked by the hub).

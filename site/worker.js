@@ -16,7 +16,10 @@ const files = {'/icon-180.png': [icon180, 'image/png'], '/icon-192.png': [icon19
 const install = '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-title" content="Tonight">';
 const hosted = page.replace('<title>', () => install + '<title>');
 // Only the Dingo Digital app may open this inside its own window.
-const headers = {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=300', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "frame-ancestors 'self' https://dingodigital.app", 'Referrer-Policy': 'strict-origin-when-cross-origin'};
+const headers = {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'max-age=300', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "frame-ancestors 'self' https://dingodigital.app", 'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Cross-Origin-Resource-Policy': 'same-site', Vary: 'Sec-Fetch-Dest, Sec-CH-UA'};
+// dingodigital.app isolates itself in Chromium, and then only opens pages that send this. Nowhere else: Firefox would refuse the trailers.
+const apart = request => request.headers.get('Sec-Fetch-Dest') === 'iframe' && request.headers.has('Sec-CH-UA') ? {'Cross-Origin-Embedder-Policy': 'credentialless'} : {};
 export default {
   /** Once a week (wrangler.jsonc): start refreshing where everything is. */
   async scheduled(event, env) { await theList(env).start(); },
@@ -27,6 +30,6 @@ export default {
     const [body, type] = pathname === '/' ? [hosted, headers['Content-Type']] : files[pathname] ?? [];
     if (!body) return new Response('Not found', {status: 404});
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Not allowed', {status: 405});
-    return new Response(request.method === 'HEAD' ? null : body, {headers: {...headers, 'Content-Type': type}});
+    return new Response(request.method === 'HEAD' ? null : body, {headers: {...headers, ...(pathname === '/' ? apart(request) : {}), 'Content-Type': type}});
   },
 };

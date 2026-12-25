@@ -183,6 +183,13 @@ Together. A heart and Not for me exclude each other; the last tap counts.
 - No notification: Home asks when it's opened or looked at, and every 15 seconds.
 - A state's name must never be a vote's ("no"): a test looks for those.
 
+## Inside the Dingo Digital app, apart from other sites
+dingodigital.app wants to be cross-origin isolated in Chromium. For that the page
+sends `Cross-Origin-Embedder-Policy: credentialless`, but only in a frame and only
+to Chromium (it sends `Sec-CH-UA`), and the trailer's iframe is `credentialless`,
+set before its address: without that Chromium refuses YouTube's player. Firefox
+doesn't know that attribute, so it must never get the header.
+
 ## Movies you own
 `owns` in storage. For picks on this phone it's one more service, `MINE`, only on
 those titles (`withOwn`). The lists from the server and rooms don't know it: on two

@@ -69,3 +69,17 @@ test('inside the Dingo Digital app: it opens, tells its colour, and Back, picks,
 test('inside any other page it does not open [blocked]', async ({page}) => {
   const why: string[] = []; page.on('console', m => why.push(m.text())); const f = await framed(page, 'https://example.com'); await page.waitForTimeout(3000); await expect(f.getByRole('navigation', {name: 'Main'})).toHaveCount(0); expect(await page.evaluate(() => (window as any).said)).toEqual([]); expect(why.join()).toContain('frame-ancestors');
 });
+
+test('the page asks to be kept apart only in a frame, in Chromium', async ({request}) => {
+  const ask = async (headers: Record<string, string>) => (await request.get(SITE, {headers})).headers(), ua = {'Sec-CH-UA': '"Chromium";v="140"'}, coep = 'cross-origin-embedder-policy';
+  const inside = await ask({'Sec-Fetch-Dest': 'iframe', ...ua}); expect(inside[coep]).toBe('credentialless'); expect(inside['cross-origin-resource-policy']).toBe('same-site'); expect(inside.vary).toContain('Sec-Fetch-Dest'); expect(inside.vary).toContain('Sec-CH-UA');
+  for (const h of [{'Sec-Fetch-Dest': 'iframe'}, {'Sec-Fetch-Dest': 'document', ...ua}, {'Sec-Fetch-Dest': 'document'}, {}] as Record<string, string>[]) expect((await ask(h))[coep]).toBeUndefined();
+});
+test('a trailer opens inside the Dingo Digital app', async ({page, errors}) => {
+  test.skip(test.info().project.name !== 'phone', 'once is enough'); await page.context().grantPermissions(['local-network-access'], {origin: 'https://dingodigital.app'});
+  await page.route('https://www.youtube-nocookie.com/embed/**', r => r.fulfill({contentType: 'text/html', body: '<p>The player</p>'}));
+  const got = page.waitForResponse(r => r.url() === SITE && r.request().frame() !== page.mainFrame()), f = await framed(page, 'https://dingodigital.app'); expect(await (await got).headerValue('cross-origin-embedder-policy')).toBe('credentialless');
+  await f.getByRole('searchbox').first().fill('Severance'); await f.getByRole('searchbox').first().press('Enter'); await f.locator('[data-title="tmdb-tv-95396"]').getByRole('button', {name: /Trailer/}).click(); await expect(f.frameLocator('.film iframe').getByText('The player')).toBeVisible({timeout: 15_000});
+  // The browser won't move focus by itself inside another site's frame. Fine.
+  const i = errors.findIndex(e => e.startsWith('Blocked autofocusing')); if (i >= 0) errors.splice(i, 1);
+});

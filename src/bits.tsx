@@ -73,7 +73,7 @@ function Screen({t, url, close}: {t: Title; url: string; close: () => void}) {
   const box = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => { const b = box.current!, from = document.activeElement as HTMLElement | null, away = () => b.close(); b.showModal(); addEventListener('hashchange', away); return () => { removeEventListener('hashchange', away); from?.focus?.({preventScroll: true}); }; }, []);
   return <dialog ref={box} class="screen" aria-label={`Trailer for ${t.name}`} onClose={close} onClick={e => { if (e.target === box.current) box.current!.close(); }}>
-    <div class="film"><iframe src={`https://www.youtube-nocookie.com/embed/${t.trailer}?autoplay=1&playsinline=1&rel=0`} title={`Trailer for ${t.name}`} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" /></div>
+    <div class="film"><iframe {...{credentialless: true}} src={`https://www.youtube-nocookie.com/embed/${t.trailer}?autoplay=1&playsinline=1&rel=0`} title={`Trailer for ${t.name}`} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" /></div>
     <div class="row"><b>{t.name}</b><a href={url} target="_blank" rel="noopener noreferrer">Open on YouTube</a><button class="quiet flat" autoFocus onClick={() => box.current!.close()}><Icon name="close" />Close</button></div></dialog>;
 }
 export function Questions({couple, title, sub, prefs, set, button, busy, next, hearts}: {hearts?: boolean; busy?: boolean; couple?: boolean; title: string; sub: string; prefs: Prefs; set: (p: Prefs) => void; button: string; next: () => void}) {
