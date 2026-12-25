@@ -34,10 +34,10 @@ const AGE: Record<string, number> = {G: 0, 'TV-G': 0, 'TV-Y': 0, 'TV-Y7': 0, PG:
 export const ageOk = (t: Pick<Title, 'cert'>, max: number) => max >= 3 || (AGE[t.cert] ?? 9) <= max;
 
 /** What someone asked for. Every part is a rule: mood 'Any' and no genres mean they don't mind; two genres mean both at once. */
-export interface Prefs { mood: string; genres: string[]; type: 'Either' | Kind | 'Short'; limit: number; /** Has to be over by then: a moment, in milliseconds. */ by?: number; /** Together: a title they love to start from. Both people see this one. */ like?: string }
+export interface Prefs { mood: string; genres: string[]; type: 'Either' | Kind | 'Short'; limit: number; /** Has to be over by then: a moment, in milliseconds. */ by?: number; /** Together: a title they love to start from. Both people see this one. */ like?: string; /** Just Me: only from the watchlist, or favorites to watch again. */ from?: 'saved' | 'loved' }
 export const defaultPrefs = (): Prefs => ({mood: 'Any', genres: [], type: 'Either', limit: 180});
 /** Answers from before 0.12 had one `genre`, or 'Any'. Rooms and open pages may still hold them. */
-export const asPrefs = (v: Prefs & {genre?: unknown}): Prefs => ({mood: v.mood, genres: Array.isArray(v.genres) ? v.genres : typeof v.genre === 'string' && v.genre !== 'Any' ? [v.genre] : [], type: v.type, limit: v.limit, ...(Number.isInteger(v.by) ? {by: v.by} : {}), ...(typeof v.like === 'string' ? {like: v.like} : {})});
+export const asPrefs = (v: Prefs & {genre?: unknown}): Prefs => ({mood: v.mood, genres: Array.isArray(v.genres) ? v.genres : typeof v.genre === 'string' && v.genre !== 'Any' ? [v.genre] : [], type: v.type, limit: v.limit, ...(Number.isInteger(v.by) ? {by: v.by} : {}), ...(typeof v.like === 'string' ? {like: v.like} : {}), ...(v.from === 'saved' || v.from === 'loved' ? {from: v.from} : {})});
 
 /** A series that's over, and ten hours or less in all: done in a weekend. */
 export const WEEKEND = 600;
@@ -46,7 +46,7 @@ export const isShort = (t: Title) => t.type === 'TV' && !!t.ended && total(t) > 
 
 export type Status = 'saved' | 'watching' | 'watched' | 'skip';
 /** What's remembered about a title: enough to show it even if it later leaves the catalog. */
-export interface Entry { status: Status; at: number; name: string; type: Kind; year: number; poster: string; posterAlt?: string; season?: number; episode?: number }
+export interface Entry { status: Status; at: number; name: string; type: Kind; year: number; poster: string; posterAlt?: string; season?: number; episode?: number; /** A series the two of you watch together. */ two?: boolean }
 export type Library = Record<string, Entry>;
 /** A heart, apart from the library: a favorite can be saved, watched, or neither. */
 export type Known = Pick<Entry, 'name' | 'type' | 'year' | 'poster' | 'posterAlt'>;

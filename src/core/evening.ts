@@ -9,7 +9,7 @@ export function finishes(now: number) { const first = new Date(now + 30 * MIN); 
 export const clock = (at: number) => new Date(at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 /** Last time's answers for tonight. The same time on the clock, unless that's nearly now or half a day away. */
 export function anew(p: Prefs, now: number, loves: boolean): Prefs {
-  const {by, ...q} = p; if (q.mood === FAVORITES && !loves) q.mood = 'Any';
+  const {by, ...q} = p; if (q.mood === FAVORITES && !loves) q.mood = 'Any'; if (q.from === 'loved' && !loves) delete q.from;
   if (!by) return q;
   const was = new Date(by), d = new Date(now); d.setHours(was.getHours(), was.getMinutes(), 0, 0); if (d.getTime() <= now) d.setDate(d.getDate() + 1);
   const left = d.getTime() - now; return left >= 30 * MIN && left <= 480 * MIN ? {...q, by: d.getTime()} : q;

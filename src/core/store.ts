@@ -1,11 +1,12 @@
 // What this browser remembers. Carries over services and history from the v0.3 to v0.7 prototypes.
 import {guess, isCode, type Code} from './where';
 import type {Nots} from './evening';
+import type {Item, Snap} from './shelf';
 import {SERVICES, asPrefs, type Known, type Library, type Loves, type Prefs, type Status, type Title} from './types';
 
 const KEY = 'tonight_v1', SESSION = 'tonight_session';
 /** `services` holds every one ever chosen; what counts are the ones in `country`. */
-export interface Saved { country: Code; services: string[]; library: Library; loves: Loves; /** On disc, or bought. */ owns: Loves; age: number; /** Offer some titles to rent as well. */ rent?: boolean; offered: Offered; opened?: Opened; /** The answers picks were last asked for with. */ last?: Last }
+export interface Saved { country: Code; services: string[]; library: Library; loves: Loves; /** On disc, or bought. */ owns: Loves; age: number; /** Offer some titles to rent as well. */ rent?: boolean; offered: Offered; opened?: Opened; /** The answers picks were last asked for with. */ last?: Last; /** Together on two phones: each at their own home. */ apart?: boolean; /** Next films that were waved away. */ later?: string[]; /** Where saved titles were at the last look, and what changed. */ snap?: Snap; news?: Item[] }
 export interface Last { mode: 'solo' | 'couple'; a: Prefs; b: Prefs }
 /** The last title opened on a service, to ask about on another evening. */
 export type Opened = Known & {id: string; night: number};
@@ -27,7 +28,7 @@ export function load(titles: Title[]): Saved {
   // Before 0.13 everything was about the US.
   if (v) return {country: isCode(v.country) ? v.country : strings(v.services).length ? 'US' : guess(), services: strings(v.services).filter(s => SERVICES.includes(s)), library: v.library && typeof v.library === 'object' ? v.library : {}, loves: v.loves && typeof v.loves === 'object' ? v.loves : {}, owns: v.owns && typeof v.owns === 'object' ? v.owns : {}, ...(typeof v.opened?.id === 'string' && Number.isInteger(v.opened.night) ? {opened: v.opened} : {}),
     ...((v.last?.mode === 'solo' || v.last?.mode === 'couple') && v.last.a && v.last.b ? {last: {mode: v.last.mode, a: asPrefs(v.last.a), b: asPrefs(v.last.b)}} : {}),
-    ...(v.rent === true ? {rent: true} : {}), age: [0, 1, 2].includes(v.age) ? v.age : 3, offered: v.offered && Array.isArray(v.offered.tonight) && v.offered.before ? v.offered : none()};
+    ...(v.rent === true ? {rent: true} : {}), ...(v.apart === true ? {apart: true} : {}), ...(Array.isArray(v.later) ? {later: strings(v.later)} : {}), ...(isCode(v.snap?.in) && v.snap.on && v.snap.seasons ? {snap: v.snap} : {}), ...(Array.isArray(v.news) ? {news: v.news.filter((n: any) => typeof n?.id === 'string' && ['here', 'gone', 'season'].includes(n.kind) && n.at > 0)} : {}), age: [0, 1, 2].includes(v.age) ? v.age : 3, offered: v.offered && Array.isArray(v.offered.tonight) && v.offered.before ? v.offered : none()};
   return migrate(titles, read(local, 'tonight_v03_services') ?? read(local, 'tonight_v02_services'), read(local, 'tonight_v03_history') ?? read(local, 'tonight_v02_history'));
 }
 export function migrate(titles: Title[], oldServices: unknown, oldHistory: unknown): Saved {
@@ -62,9 +63,6 @@ export function own(s: Saved, t: Known & {id: string}): Saved {
   const owns = {...s.owns}; if (owns[t.id]) delete owns[t.id]; else owns[t.id] = {...known(t), at: Date.now()};
   return {...s, owns};
 }
-/** Yours counts as one more service, that only you have. */
-export const MINE = 'Yours';
-export const withOwn = (titles: Title[], owns: Loves) => Object.keys(owns).length ? titles.map(t => owns[t.id] ? {...t, subs: [...t.subs, MINE]} : t) : titles;
 /** What to ask about on Home: opened on an earlier evening this week, and nothing said about it since. */
 export function askAbout(s: Saved, night = nightOf()): Opened | null {
   const o = s.opened, st = o && s.library[o.id]?.status;

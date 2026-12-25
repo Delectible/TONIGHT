@@ -1,7 +1,8 @@
 import {expect, it} from 'vitest';
 import {TITLES, byId} from '../../src/data';
 import {soloBatch, soloPool} from '../../src/core/engine';
-import {MINE, own, withOwn, type Saved} from '../../src/core/store';
+import {MINE, withOwn} from '../../src/core/own';
+import {own, type Saved} from '../../src/core/store';
 import {merge, pack, unpack} from '../../src/core/carry';
 import {defaultPrefs} from '../../src/core/types';
 const blank = (): Saved => ({country: 'US', services: [], library: {}, loves: {}, owns: {}, age: 3, offered: {night: 0, tonight: [], before: {}}});

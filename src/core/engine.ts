@@ -16,8 +16,10 @@ export type Shelf = string[] | {rentOnly: string[]} | null;
 const onShelf = (t: Title, s: Shelf) => !s || (Array.isArray(s) ? t.subs.some(x => s.includes(x)) : t.rent.length > 0 && !t.subs.some(x => s.rentOnly.includes(x)));
 
 /** Hard limits for everyone: on a service you have, not watched or halfway through, not turned down, short enough. A favorite is known already, unless it's on the watchlist. */
-function allowed(titles: Title[], services: Shelf, lib: Library, limit: number, loved: Title[]) {
+function allowed(titles: Title[], services: Shelf, lib: Library, limit: number, loved: Title[], from?: Prefs['from']) {
   const known = new Set(loved.map(t => t.id));
+  // Asked for by name: the watchlist, or a favorite once more, seen or not.
+  if (from) return titles.filter(t => t.minutes <= limit && onShelf(t, services) && (from === 'saved' ? lib[t.id]?.status === 'saved' : known.has(t.id) && lib[t.id]?.status !== 'skip'));
   return titles.filter(t => t.minutes <= limit && onShelf(t, services)
     && (lib[t.id]?.status ?? (known.has(t.id) ? 'watched' : 'saved')) === 'saved');
 }
@@ -36,11 +38,11 @@ const freshFirst = (list: Title[], old: Seen) => old.size ? [...list.filter(t =>
 const again = (t: Title, old: Seen) => old.has(t.id) ? 'You were offered this one lately.' : '';
 
 export function soloPool(titles: Title[], services: Shelf, lib: Library, p: Prefs, old = NONE, loved: Title[] = [], mine: Taste | null = taste(titles, lib, loved)): Title[] {
-  return freshFirst(allowed(titles, services, lib, p.limit, loved).filter(t => fits(t, p)).sort(byScore(t => liking(t) + (mine?.nudge(t) ?? 0))), old);
+  return freshFirst(allowed(titles, services, lib, p.limit, loved, p.from).filter(t => fits(t, p)).sort(byScore(t => liking(t) + (mine?.nudge(t) ?? 0))), old);
 }
 
 export function soloBatch(titles: Title[], services: Shelf, lib: Library, p: Prefs, shown: string[], old = NONE, loved: Title[] = []): Batch {
-  const mine = taste(titles, lib, loved), all = soloPool(titles, services, lib, p, old, loved, mine), pool = all.filter(t => !shown.includes(t.id));
+  const mine = p.from ? null : taste(titles, lib, loved), all = soloPool(titles, services, lib, p, old, loved, mine), pool = all.filter(t => !shown.includes(t.id));
   if (p.mood === FAVORITES && loved.length) return favoriteBatch(titles, pool, all.length, shown, old, loved);
   const picks: Pick[] = [], first = !shown.length;
   const add = (t: Title | undefined, label: string, extra = '') => {
@@ -102,14 +104,16 @@ export function coupleSide(t: Title, a: Prefs, b: Prefs, near: Nears = {}): Side
   const x = fits(t, a, near.a), y = fits(t, b, near.b);
   return x && y ? 'both' : x ? 'a' : y ? 'b' : null;
 }
-export function couplePool(titles: Title[], services: Shelf, lib: Library, a: Prefs, b: Prefs, old = NONE, loved: Title[] = [], near: Nears = {}) {
-  const all = freshFirst(allowed(titles, services, lib, Math.min(a.limit, b.limit), loved).filter(t => t.id !== near.a?.from.id && t.id !== near.b?.from.id).sort(byScore(near.a || near.b ? t => between(t, near) : liking)), old);
+export function couplePool(titles: Title[], services: Shelf, lib: Library, a: Prefs, b: Prefs, old = NONE, loved: Title[] = [], near: Nears = {}, wanted = NONE) {
+  const sorted = freshFirst(allowed(titles, services, lib, Math.min(a.limit, b.limit), loved).filter(t => t.id !== near.a?.from.id && t.id !== near.b?.from.id).sort(byScore(near.a || near.b ? t => between(t, near) : liking)), old);
+  // On both watchlists: nothing beats that.
+  const all = wanted.size ? [...sorted.filter(t => wanted.has(t.id)), ...sorted.filter(t => !wanted.has(t.id))] : sorted;
   const of = (s: Side) => all.filter(t => coupleSide(t, a, b, near) === s);
   return {both: of('both'), a: of('a'), b: of('b')};
 }
 /** Only titles that fit both, until they run out. After that it stops, unless `turns`: then one for you, one for them. */
-export function coupleBatch(titles: Title[], services: Shelf, lib: Library, a: Prefs, b: Prefs, shown: string[], old = NONE, turns = false, loved: Title[] = [], near: Nears = {}): Batch {
-  const pool = couplePool(titles, services, lib, a, b, old, loved, near), open = turns ? [...pool.both, ...pool.a, ...pool.b] : pool.both;
+export function coupleBatch(titles: Title[], services: Shelf, lib: Library, a: Prefs, b: Prefs, shown: string[], old = NONE, turns = false, loved: Title[] = [], near: Nears = {}, wanted = NONE): Batch {
+  const pool = couplePool(titles, services, lib, a, b, old, loved, near, wanted), open = turns ? [...pool.both, ...pool.a, ...pool.b] : pool.both;
   const seen = titles.filter(t => shown.includes(t.id));
   // Turns so far, so the two sides stay level over several rounds of "Three more".
   const had = {a: seen.filter(t => coupleSide(t, a, b, near) === 'a').length, b: seen.filter(t => coupleSide(t, a, b, near) === 'b').length};
@@ -151,6 +155,7 @@ export function loosen(count: (change: Partial<Prefs>) => number, prefs: Prefs[]
   const now = count({}), out: {label: string; change: Partial<Prefs>; total: number}[] = [];
   const add = (use: boolean, label: string, change: Partial<Prefs>) => { if (use) { const total = count(change); if (total > now) out.push({label, change, total}); } };
   add(prefs.some(p => p.like), 'Without the titles you started from', {like: undefined});
+  add(prefs.some(p => p.from), 'Pick from everything', {from: undefined});
   add(prefs.some(p => p.by), 'No finishing time', {by: undefined});
   add(prefs.some(p => p.limit < 180), 'Allow up to 3 hours', {limit: 180});
   add(prefs.some(p => p.type !== 'Either'), 'Movies and series', {type: 'Either'});

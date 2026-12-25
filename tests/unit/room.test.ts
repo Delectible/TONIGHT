@@ -44,7 +44,7 @@ describe('A room for two phones', () => {
   it('holds two, knows its own people, and refuses nonsense', () => {
     const r = playing(); expect(() => join(r, 'k3', B())).toThrow(Refused); expect(() => seat(r, 'k3')).toThrow(Refused); expect(() => seat(r, '')).toThrow(Refused);
     expect(() => prefsFrom({mood: '<b>', genre: 'Any', type: 'TV', limit: 60})).toThrow(Refused); expect(() => open('k', ['Blockbuster'], B())).toThrow(Refused); expect(() => vote(r, 0, r.round, 'nope', 'yes')).toThrow(Refused);
-    expect(brings({age: 9, out: ['x', 5, TITLES[0].id, TITLES[0].id], old: 'no'}, byId)).toEqual({age: 3, out: [TITLES[0].id], old: []});
+    expect(brings({age: 9, out: ['x', 5, TITLES[0].id, TITLES[0].id], old: 'no'}, byId)).toEqual({age: 3, out: [TITLES[0].id], old: [], services: [], owns: [], saved: []});
     leave(r); expect(view(r, 0).ended).toBe(true); expect(() => answer(r, 0, A1, TITLES)).toThrow(Refused);
   });
   it('stops when nothing fits both, and takes turns only when asked, once', () => {

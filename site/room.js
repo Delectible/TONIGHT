@@ -16,7 +16,7 @@ export class Room extends DurableObject {
       let room = await this.ctx.storage.get('room'), who;
       if (action === 'open') {
         if (room) throw new rules.Refused(409, 'Try again.');
-        room = rules.open(key, body.services, rules.brings(body, byId), body.country, body.rent); who = 0;
+        room = rules.open(key, body.services, rules.brings(body, byId), body.country, body.rent, body.apart); who = 0;
         await this.ctx.storage.setAlarm(Date.now() + DAY);
       } else {
         if (!room) throw new rules.Refused(404, 'This link has run out. They last a day.');
@@ -28,9 +28,10 @@ export class Room extends DurableObject {
         if (action === 'more') rules.more(room, body.round, titles, Date.now());
         if (action === 'choose') rules.choose(room, body.round, titles, Date.now());
         if (action === 'split') rules.split(room, body.round, titles, Date.now());
+        if (action === 'near') rules.near(room, titles, Date.now());
         if (action === 'keep') rules.keep(room, who);
         if (action === 'part') rules.part(room);
-        if (action === 'again') { rules.again(room, who, rules.brings(body, byId), body.services, body.country, body.rent); who = rules.seat(room, key); }
+        if (action === 'again') { rules.again(room, who, rules.brings(body, byId), body.services, body.country, body.rent, body.apart); who = rules.seat(room, key); }
         if (action === 'leave') rules.leave(room);
         if (['part', 'again', 'leave'].includes(action)) await this.ctx.storage.setAlarm(Date.now() + (room.asleep && !room.ended ? PAIR : DAY));
       }
@@ -53,7 +54,7 @@ const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 /** Long enough that nobody finds a room by trying. */
 const code = () => [...crypto.getRandomValues(new Uint8Array(40))].filter(b => b < 248).slice(0, 12).map(b => LETTERS[b % 31]).join('');
 const json = (status, body) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}});
-const ACTIONS = ['join', 'answer', 'vote', 'more', 'choose', 'split', 'leave', 'keep', 'part', 'again'];
+const ACTIONS = ['join', 'answer', 'vote', 'more', 'choose', 'split', 'leave', 'near', 'keep', 'part', 'again'];
 
 /** POST /api/rooms opens one; GET /api/rooms/<code> looks; POST /api/rooms/<code>/<action> acts. The phone's key is in Authorization. */
 export async function api(request, env) {

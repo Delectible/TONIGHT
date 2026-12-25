@@ -55,6 +55,11 @@ set it in the dashboard; never a plain variable of that name, it would replace i
   questions on (Playwright starts both). Start the refresh by hand with
   `curl 'localhost:8799/__scheduled?cron=x'`.
 
+A service that suddenly shrinks in one country keeps what it had, and is believed
+when it's still that small a week later (`hold()`, `news.held`). More than three at
+once: the last good list stays. (25 Dec 2026: AMC+ in Canada went from 175 to 80 at
+the source within a day; before 0.19 that would have stopped the whole refresh.)
+
 ## In cinemas now (`/api/cinema?in=US`, `Cinema.tsx`, `cinema.ts`)
 - Asked per country when someone looks, kept half a day by the server, apart from
   the list: a release doesn't empty it. An older one (up to a week) is shown once
@@ -197,6 +202,59 @@ Together. A heart and Not for me exclude each other; the last tap counts.
   someone (or it would have won), so it's the next best, unseen (`choose`).
 - **Short series:** ended, and ten hours or less in all (`isShort`).
 - One `role=status` per page is what older tests expect; use `aria-live` for more.
+
+## Done by (`DoneBy.tsx`)
+- The moon and its path are drawn; on top lies the browser's own
+  `<input type=range>`, invisible and as big as the sky. So fingers, mouse,
+  arrow keys and screen readers work everywhere, and nothing here handles a
+  pointer itself. The far right is "No set time".
+- `--p` (0 to 1) is a registered CSS number, so the moon rides the curve when it
+  moves by itself. Browsers without `@property` jump there; nothing else changes.
+- While sliding only the words change (`draft`); the answer is set on `change`,
+  because on the picks page every new answer deals again. The half hours don't
+  move on while a finger is on them.
+- Chrome on Android moves a slider at the first touch, also when that touch goes on
+  to scroll the page. `pointercancel` says it did, and puts the answer back.
+- Hours under the sky are buttons: old iPhones don't jump when you tap a slider's
+  track. They follow the device's clock (11 or 23).
+- Checked in Chromium, Firefox 162 and WebKitGTK 2.52 (Safari's engine, not
+  Safari itself). `apt-get install webkit2gtk-driver` and Firefox's own download
+  work in a cloud session; drive them with WebDriver and puppeteer-core.
+
+## Better together (`room.ts`, `Duo.tsx`)
+- Each phone brings its services, what it owns and what it saved (300 newest at
+  most). In one place the services add up and one copy of a movie will do. Apart,
+  both need the service, or a copy each. Someone who chose no services goes by
+  the other's; services that aren't in the host's country don't count.
+- The page to join says beforehand that the other one sees your services, and
+  when a pick is one you own. Answers and votes stay secret as before.
+- Titles both saved are dealt first, and look like any other pick. "You'd both
+  saved this one" comes only after two yeses, or a card would give away a list.
+- Between two evenings of a pair only the two keys stay, as before.
+- "We're starting this one" marks a series as being watched, with `two`, on the
+  phone that taps it. Nothing is marked by itself.
+- `#/title/movie-949` is a title's own page and what Send sends. Outside the list
+  the server looks it up (`/api/title?id=`, same limit as searching). An evening
+  can start from it when it's in the list.
+
+## A library that does more (`shelf.ts`, `bring-list.ts`, `unzip.ts`, `Shelf.tsx`)
+- `Prefs.from`: only the watchlist, or favorites to watch again (which are never
+  picked otherwise). Just Me only.
+- The next film: after the one watched last in a series, by year, for two months
+  after you marked it; at most two. The smallest set a film is in counts (Skyfall:
+  Daniel Craig's Bond, not all 26). Studios and Disney Renaissance aren't stories.
+- News: `Saved.snap` holds where saved titles were at the last look. A title just
+  saved, another country, or a move between two of your services is no news. Three
+  lines at most, gone after three weeks.
+- New seasons: the weekly refresh now asks for a series and where it is in one
+  question (still one request each), and keeps new episodes in `news.out`.
+- Lists: read on the device, nothing is sent. Only Letterboxd's watchlist, watched,
+  ratings, diary and liked films; not `deleted/`, `orphaned/` or `lists/`. Matched
+  by name or other name, and year, one off allowed. What's marked here stays. They
+  come in as marked at least 90 days ago, so they don't count as seen last night.
+  Written from the published formats; never tried with someone's real file.
+- Services: how many saved titles each has, how many only it has, and the one
+  you're missing that has most. Counts, no advice.
 
 ## Inside the Dingo Digital app, apart from other sites
 dingodigital.app wants to be cross-origin isolated in Chromium. For that the page

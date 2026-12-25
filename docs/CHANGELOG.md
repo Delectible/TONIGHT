@@ -75,3 +75,11 @@
 41. [x] → 0.18.0 · 2026-12-25 · 90668e6. Not tonight: say why, and the next ones listen.
 42. [x] → 0.18.0 · 2026-12-25 · 90668e6. Fits your time: when it ends, done by a time,
    and short series.
+43. [~] 0.19.0, waits for a push. Done by: a moon you slide across a small night
+   sky, or tap an hour, in place of the drop-down.
+44. [~] 0.19.0, waits for a push. Better together: both people's services count, in
+   one place or apart; one copy of a movie will do; saved by both goes first; a
+   series for the two of you; a page for every title, to send to someone.
+45. [~] 0.19.0, waits for a push. Your library does more: pick from your watchlist or
+   watch again, the next film of a series, news about saved titles, lists from
+   Letterboxd and IMDb, and what each service holds.

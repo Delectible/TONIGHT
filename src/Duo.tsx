@@ -3,10 +3,11 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'preact/hooks';
 import {region} from './data';
 import {COUNTRIES, type Code} from './core/where';
 import {ROUNDS, type Brings, type View, type Vote} from './core/room';
+import {start} from './core/series';
 import {defaultPrefs, type Title} from './core/types';
 import {Icon} from './icons';
 import {Poster} from './Poster';
-import {Asked, Country, Ends, Heart, Marks, Meta, Rental, Questions, Where, go, type Light, type MarkProps} from './bits';
+import {Asked, Choice, listed, Country, Ends, Heart, Marks, Meta, Rental, Questions, Where, go, type Light, type MarkProps} from './bits';
 
 /** Two phones need the server; the downloaded file has none. */
 export const HOSTED = location.protocol.startsWith('http');
@@ -67,21 +68,24 @@ function useTry() {
   return {busy, error, run: async (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); setError(''); try { await f(); } catch (e) { setError((e as Error).message); } setBusy(false); }};
 }
 
-export function How({bring, services, country}: {country: Code; bring: () => Brings; services: string[]}) {
+export function How({bring, services, country, apart, setApart}: {apart: boolean; setApart: (on: boolean) => void; country: Code; bring: () => Brings; services: string[]}) {
   const {busy, error, run} = useTry(), pair = myPair();
-  return <div class="blush"><h2 tabIndex={-1}>How are you picking?</h2><p class="sub">Either way you each answer for yourself. You don’t have to agree. Picks come from your services in {COUNTRIES[country].the}.</p>
+  return <div class="blush"><h2 tabIndex={-1}>How are you picking?</h2><p class="sub">Either way you each answer for yourself. You don’t have to agree. Picks come from {HOSTED ? 'the services you have' : 'your services'} in {COUNTRIES[country].the}.</p>
     {pair && <Paired pair={pair} bring={bring} services={services} country={country} plain />}
+    {HOSTED && <div class="place-ask"><Choice slide label="Tonight you’re" options={[[0, 'In the same place'], [1, 'Apart']]} value={apart ? 1 : 0} set={v => setApart(v === 1)} />
+      <p class="hint under-choice">{apart ? 'On two phones, picks only come from services you both have.' : 'On two phones, picks come from your services and theirs.'}</p></div>}
     <div class="ways"><button class="way" disabled={busy} onClick={() => run(() => enter('', {...bring(), services, country}))}><Icon name="two" /><b>{busy ? 'Opening…' : 'Two phones'}</b><span>Send a link. Your answers and votes stay private, and a shared Yes wins.</span></button>
       <button class="way" onClick={() => go('together')}><Icon name="one" /><b>One phone</b><span>Answer, then pass it over.</span></button></div>
     {error && <p class="note" role="alert">{error}</p>}</div>;
 }
 
-export function Join({code, bring}: {code: string; bring: () => Brings}) {
+export function Join({code, bring, services}: {services: string[]; code: string; bring: () => Brings}) {
   const {busy, error, run} = useTry(), mine = myRoom()?.code === code;
   // Opening your own link, or the same link twice, goes back to where you were.
   useEffect(() => { if (mine) location.replace('#/duo'); }, []);
   return <div class="blush"><h2 tabIndex={-1}>You’re invited to pick tonight.</h2>
     <p class="sub">You both say what you’re in the mood for, each on your own phone. Then you get the same three titles and vote. Your answers and votes stay private.</p>
+    {HOSTED && <p class="sub">{services.length ? `Your services count too: ${listed(services)}. They’ll see which ones you have, and when a pick is one you own.` : <>You haven’t chosen any services here, so it goes by theirs. <a href="#/services">Add yours</a> first if you like, then open the link again.</>}</p>}
     {HOSTED ? <button class="primary wide" disabled={busy || mine} onClick={() => run(() => enter(`/${encodeURIComponent(code)}/join`, bring()))}>{busy ? 'Joining…' : 'Join'}</button> : <p class="note">Open the link in your browser to join.</p>}
     {error && <p class="note" role="alert">{error} <a href="#/">Go to the start</a></p>}
     <p class="hint">No sign-up. If you’ve used TONIGHT on this phone, titles you’ve watched or turned down are left out. It’s all deleted after a day.</p></div>;
@@ -110,7 +114,7 @@ function Keep({v, me, busy, act}: {v: View; me: Seat; busy: boolean; act: (a: st
     : v.pair === 'asked' ? <p role="status"><Icon name="two" /><b>Asked.</b> You’re paired once they tap it too.</p>
     : <><p><Icon name="two" /><b>{v.pair === 'theyAsk' ? 'They’d like to stay paired.' : 'The same two again another evening?'}</b> Then you start without a link. We keep a code, no names.{else_ && ' This replaces who you’re paired with now.'}</p><button class="quiet" disabled={busy} onClick={yes}>{v.pair === 'theyAsk' ? 'Yes, keep us paired' : 'Keep us paired'}</button></>}</section>;
 }
-export function Duo({bring, services, country, light, spot, library, mark, offered}: {bring: () => Brings; services: string[]; country: Code; light: Light; spot: number; offered: (ids: string[]) => void} & MarkProps) {
+export function Duo({bring, services, country, light, spot, library, mark, offered, like}: {/** From a title's page: what to start from. */ like?: string; bring: () => Brings; services: string[]; country: Code; light: Light; spot: number; offered: (ids: string[]) => void} & MarkProps) {
   const me = useRef(myRoom() ?? held).current, [v, setV] = useState<View | null>(null), [gone, setGone] = useState(''), [lost, setLost] = useState(false);
   const [prefs, setPrefs] = useState(defaultPrefs()), [editing, setEditing] = useState(false), {busy, error, run} = useTry(), newest = useRef(0), quietSince = useRef(Date.now());
   const take = (n: View) => { setLost(false); if (n.v < newest.current) return; if (n.v > newest.current) quietSince.current = Date.now(); newest.current = n.v; heed(me!, n); setV(n); };
@@ -125,7 +129,7 @@ export function Duo({bring, services, country, light, spot, library, mark, offer
     let timer = 0, over = false, asking = false, first = true;
     const ask = async () => {
       clearTimeout(timer); if (over || asking || document.hidden) return; asking = true;
-      try { const n = await call('/' + me.code, undefined, me.key); if (over) return; if (first && n.mine) setPrefs(n.mine); first = false; take(n); }
+      try { const n = await call('/' + me.code, undefined, me.key); if (over) return; if (first && n.mine) setPrefs(n.mine); else if (first && n.host && like && !n.round) setPrefs(p => ({...p, like})); first = false; take(n); }
       catch (e) { if (over) return; if (e instanceof Gone) { sit(null); setGone(e.message); return; } setLost(true); }
       finally { asking = false; }
       timer = window.setTimeout(ask, Date.now() - quietSince.current > 600_000 ? 10_000 : 2_000);
@@ -167,12 +171,14 @@ export function Duo({bring, services, country, light, spot, library, mark, offer
   const choose = v.round >= ROUNDS && v.left > 0 && <button class="quiet flat" disabled={busy} onClick={() => act('choose', {round: v.round})}>Just choose one for us</button>;
   const onward = (first: boolean) => <div class="row">{turns && <button class={first ? 'primary' : 'quiet flat'} disabled={busy} onClick={() => act('split', {round: v.round})}>Take turns</button>}{v.left > 0 && <button class={first ? 'primary' : 'quiet flat'} disabled={busy} onClick={() => act('more', {round: v.round})}>{three}</button>}{first && picks.length > 0 && choose}<button class="quiet flat" onClick={() => setEditing(true)}>Change my answers</button>{out}</div>;
 
-  if (won) { const kind = (v.result as {kind: string}).kind; return <div class="blush won"><div class="prize" key={won.id}><Poster title={won} eager /></div>
-    <div class="tell"><h2 tabIndex={-1}>{kind === 'chosen' ? 'This one, tonight.' : kind === 'yes' ? 'You both said yes.' : kind === 'close' ? 'One yes, one maybe.' : 'Two maybes.'}</h2><p class="sub">{kind === 'chosen' ? 'You couldn’t settle, so here’s the next best that fits. Neither of you has seen it yet.' : kind === 'yes' ? 'That’s tonight sorted.' : kind === 'close' ? 'No shared yes, so this is the closest you got.' : 'Nobody said no to this one.'}</p>
-      <div class="name"><h3>{won.name}</h3><Heart t={won} /></div><Meta t={won} /><Ends t={won} by={v.mine.by} /><Rental t={won} services={v.services} /><p class="about">{won.about}</p><Country.Provider value={v.country}><Where title={won} services={v.services} shared /></Country.Provider><Marks title={won} library={library} mark={mark} /><Keep v={v} me={me} busy={busy} act={act} />{note}<h4>Not feeling it after all?</h4>{onward(false)}</div></div>; }
+  if (won) { const kind = (v.result as {kind: string}).kind, own = v.picks.find(p => p.id === won.id)?.own; return <div class="blush won"><div class="prize" key={won.id}><Poster title={won} eager /></div>
+    <div class="tell"><h2 tabIndex={-1}>{kind === 'chosen' ? 'This one, tonight.' : kind === 'yes' ? 'You both said yes.' : kind === 'close' ? 'One yes, one maybe.' : 'Two maybes.'}</h2><p class="sub">{kind === 'chosen' ? 'You couldn’t settle, so here’s the next best that fits. Neither of you has seen it yet.' : v.bothSaved ? 'You’d both saved this one.' : kind === 'yes' ? 'That’s tonight sorted.' : kind === 'close' ? 'No shared yes, so this is the closest you got.' : 'Nobody said no to this one.'}</p>
+      <div class="name"><h3>{won.name}</h3><Heart t={won} /></div><Meta t={won} /><Ends t={won} by={v.mine.by} />{!own && <Rental t={won} services={v.services} />}<p class="about">{won.about}</p><Country.Provider value={v.country}><Where title={won} services={v.services} shared yours={v.yours} apart={v.apart} has={own} /></Country.Provider><Marks title={won} library={library} mark={mark} />{won.type === 'TV' && (library[won.id]?.two ? <p class="joined" role="status"><Icon name="watched" />In Carry on, for the two of you.</p> : <button class="quiet flat ours" onClick={() => mark(won, 'watching', {...start(won), two: true})}><Icon name="two" />We’re starting this one</button>)}<Keep v={v} me={me} busy={busy} act={act} />{note}<h4>Not feeling it after all?</h4>{onward(false)}</div></div>; }
 
+  const near = v.apart && <button class="quiet flat" disabled={busy} onClick={() => act('near')}>We’re in the same place</button>;
+  if (!v.services.length && !picks.length) return <div class="blush"><h2 tabIndex={-1}>You don’t share a service.</h2><p class="sub">Apart, a title has to play at both ends, and none of your services is the same. In the same place, everything either of you has counts.</p>{note}<div class="row">{near}{out}</div></div>;
   if (!picks.length || v.result) return <div class="blush"><h2 tabIndex={-1}>{picks.length ? 'No match in these three.' : 'Nothing fits you both.'}</h2>
-    <p class="sub">{turns ? `${picks.length ? 'That’s everything that fits you both. ' : ''}${v.split} ${picks.length ? 'more ' : ''}${v.split === 1 ? 'title fits' : 'titles fit'} one of you: take turns, or change your answers.` : !picks.length || !v.left ? 'That’s everything that fits your answers. One of you could change theirs.' : 'Each of them got a no from someone. Try the next three.'}</p>{note}{onward(true)}</div>;
+    <p class="sub">{turns ? `${picks.length ? 'That’s everything that fits you both. ' : ''}${v.split} ${picks.length ? 'more ' : ''}${v.split === 1 ? 'title fits' : 'titles fit'} one of you: take turns, or change your answers.` : !picks.length || !v.left ? 'That’s everything that fits your answers. One of you could change theirs.' : 'Each of them got a no from someone. Try the next three.'}</p>{note}{onward(true)}{!picks.length && near && <div class="row">{near}</div>}</div>;
 
   const cast = (t: Title, i: number, x: Vote) => { const round = v.round; sending.current[t.id] = x; setVoteError(''); redraw(n => n + 1);
     queue.current = queue.current.then(async () => {
@@ -188,7 +194,7 @@ export function Duo({bring, services, country, light, spot, library, mark, offer
       <div class="deal"><Poster title={t} eager />{x && <span key={x} class="flag watched" aria-hidden="true"><Icon name={x} />{NAME[x]}</span>}</div>
       <div class="votes" role="group" aria-label={`Your vote on ${t.name}`}>{(['no', 'maybe', 'yes'] as const).map(y => <button key={y} data-vote={y} aria-pressed={x === y} onClick={() => cast(t, i, y)}><Icon name={y} />{NAME[y]}</button>)}</div>
       <div class="head"><p class="label">{p.label}</p><h3>{t.name}</h3><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div><Ends t={t} by={v.mine!.by} />
-      <p class="why">{p.side === 'both' ? 'Fits everything you both asked for.' : p.side === 'me' ? 'Your turn: this one fits what you asked for.' : 'Their turn: this one fits what they asked for.'}{p.why && ' ' + p.why}</p><Rental t={t} services={v.services} /><p class="about">{t.about}</p><Country.Provider value={v.country}><Where title={t} services={v.services} shared /></Country.Provider></article>; })}</div>
+      <p class="why">{p.side === 'both' ? 'Fits everything you both asked for.' : p.side === 'me' ? 'Your turn: this one fits what you asked for.' : 'Their turn: this one fits what they asked for.'}{p.why && ' ' + p.why}</p>{!p.own && <Rental t={t} services={v.services} />}<p class="about">{t.about}</p><Country.Provider value={v.country}><Where title={t} services={v.services} shared yours={v.yours} apart={v.apart} has={p.own} /></Country.Provider></article>; })}</div>
     <div class="row last"><button class="quiet flat" onClick={() => setEditing(true)}>Change my answers</button>{out}</div></div>;
 }
 const NAME = {yes: 'Yes', maybe: 'Maybe', no: 'No'};

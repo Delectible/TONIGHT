@@ -23,6 +23,9 @@ export function offers(results,shopNo){  const on={};for(const c of COUNTRIES){c
     const free=names([...all('free'),...all('ads')].filter(p=>serviceIn(p.provider_id,c)<0)).slice(0,3),rent=names(all('rent')).join(),buy=names(all('buy')).join();
     if(subs.length||free.length||rent||buy)on[c]=[subs.join(),free.join(),rent,buy===rent?'=':buy].join('|')}
   return on}
+/** Seasons and how many episodes of each are out (no specials, nothing still to come), and whether that's all there'll be. */
+export function seasonsOf(d){const last=d.last_episode_to_air,seasons=last?d.seasons.filter(x=>x.season_number>0&&x.season_number<=last.season_number&&x.episode_count).sort((a,b)=>a.season_number-b.season_number).map(x=>[x.season_number,x.season_number===last.season_number?Math.min(x.episode_count,last.episode_number):x.episode_count]):[];
+  return seasons.length?{seasons,...(/^(Ended|Canceled)$/.test(d.status)?{ended:true}:{})}:{}}
 /** `k` is "movie/123" or "tv/123". Null when something the cards need is missing, unless `loose`. */
 export function toTitle(k,d,{shopNo,seed:s,maze:m,pages,trailer,nicknames=[],loose}){
   const tv=k.startsWith('tv'),name=tv?d.name:d.title,year=+(tv?d.first_air_date:d.release_date||'').slice(0,4);
@@ -32,8 +35,6 @@ export function toTitle(k,d,{shopNo,seed:s,maze:m,pages,trailer,nicknames=[],loo
   if(tv&&!m&&d.genres.some(g=>g.id===10765))genres.push('Fantasy','Sci-Fi');
   const minutes=tv?(m?.averageRuntime||m?.runtime||d.episode_run_time?.[0]||d.last_episode_to_air?.runtime||0):d.runtime;
   if(!d.poster_path||!minutes||!genres.length||!d.overview||!year){if(!loose||!d.poster_path||!year)return null}
-  // Seasons and how many episodes of each are out (no specials, nothing still to come).
-  const last=tv&&d.last_episode_to_air,seasons=last?d.seasons.filter(x=>x.season_number>0&&x.season_number<=last.season_number&&x.episode_count).sort((a,b)=>a.season_number-b.season_number).map(x=>[x.season_number,x.season_number===last.season_number?Math.min(x.episode_count,last.episode_number):x.episode_count]):[];
   const crew=tv?(d.aggregate_credits?.crew||[]).map(c=>({name:c.name,jobs:c.jobs.map(j=>j.job),n:c.total_episode_count})).sort((a,b)=>b.n-a.n):d.credits.crew.map(c=>({name:c.name,jobs:[c.job]}));
   const by=re=>uniq(crew.filter(c=>c.jobs.some(j=>re.test(j))).map(c=>c.name));
   const cert=tv?d.content_ratings?.results?.find(r=>r.iso_3166_1==='US')?.rating:d.release_dates?.results?.find(r=>r.iso_3166_1==='US')?.release_dates.map(r=>r.certification).find(Boolean);
@@ -42,7 +43,7 @@ export function toTitle(k,d,{shopNo,seed:s,maze:m,pages,trailer,nicknames=[],loo
   const latin=x=>x&&/^[\u0000-\u024f\u2010-\u2026]+$/.test(x),flat=x=>x.toLowerCase().replace(/[^a-z0-9]/g,''),alt=d.alternative_titles?.titles||d.alternative_titles?.results||[];
   const seen=new Set([flat(name)]),aka=[...(nicknames),d.original_title||d.original_name,...alt.filter(a=>COUNTRIES.includes(a.iso_3166_1)).map(a=>a.title)].filter(x=>latin(x)&&x.length<60&&!seen.has(flat(x))&&seen.add(flat(x))).slice(0,(nicknames).length+4);
   return {id:`tmdb-${tv?'tv':'movie'}-${d.id}`,...(s?{legacyId:s.legacyId}:{}),name,type:tv?'TV':'Movie',year,genres,moods:uniq([...(s?s.moods.filter(m=>m!=='Funny'||genres.includes('Comedy')):[]),...moodsFor(genres)]),minutes,
-    about:d.overview.length>230?d.overview.slice(0,230).replace(/\s+\S*$/,'')+'…':d.overview,...(seasons.length?{seasons,...(/^(Ended|Canceled)$/.test(d.status)?{ended:true}:{})}:{}),...(trailer?{trailer}:{}),...(words.length?{words}:{}),cert:cert||'',score:+d.vote_average.toFixed(1),votes:d.vote_count,poster:d.poster_path,...(m?.image?{posterAlt:m.image.medium}:{}),
+    about:d.overview.length>230?d.overview.slice(0,230).replace(/\s+\S*$/,'')+'…':d.overview,...(tv?seasonsOf(d):{}),...(trailer?{trailer}:{}),...(words.length?{words}:{}),cert:cert||'',score:+d.vote_average.toFixed(1),votes:d.vote_count,poster:d.poster_path,...(m?.image?{posterAlt:m.image.medium}:{}),
     on,...(Object.keys(L).length?{pages:L}:{}),...(aka.length?{aka}:{}),
     actors:uniq((tv?d.aggregate_credits?.cast||[]:d.credits.cast).map(c=>c.name)).slice(0,10),directors:by(/^(Co-)?Director$/).slice(0,8),producers:uniq([...(d.created_by||[]).map(c=>c.name),...by(/^(Executive |Co-)?Producer$/)]).slice(0,5)}}
 /** The day a movie first opened in cinemas there: everywhere (3) before a few cinemas (2). A re-release doesn't count as new. */
