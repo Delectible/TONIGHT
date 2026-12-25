@@ -49,7 +49,7 @@
 26. [ ] A look that isn't cheesy, with a new name and a popcorn logo.
 27. [x] -> 0.15.0, 2026-12-23. One favorite each: Together can start from a
    title each of you loves.
-28. [~] 0.17.0, waits for a push. Same two again: stay paired and start from Home,
+28. [x] → 0.17.0 · 2026-12-25 · 3a54c6a. Same two again: stay paired and start from Home,
    without a new link.
 29. [x] -> 0.13.0, 2026-12-23. Six countries: services, links and picks follow
    where you watch; not there means it says so, and where it is.
@@ -67,6 +67,6 @@
 36. [x] -> 0.16.0, 2026-12-24. In cinemas now: a row on Home and a page, for
    the country you watch in.
 37. [x] -> 0.15.1, 2026-12-24. Opens inside the Dingo Digital app, and in no other page.
-38. [~] 0.17.0, waits for a push. Mark movies you own, and they can be picked.
-39. [~] 0.17.0, waits for a push. Ready for a cross-origin isolated dingodigital.app;
+38. [x] → 0.17.0 · 2026-12-25 · 3a54c6a. Mark movies you own, and they can be picked.
+39. [x] → 0.17.0 · 2026-12-25 · 3a54c6a. Ready for a cross-origin isolated dingodigital.app;
    trailers keep playing there (asked by the hub).
