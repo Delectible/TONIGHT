@@ -3,7 +3,7 @@
 What's worth building is in the planner. This is how it got there, so dropped
 ideas aren't thought up again. Nothing here is decided until Luca marks it.
 
-1. **Everything.** 32 raw ideas, from "you decide for us" to a yearly recap.
+1. **Everything.** About 30 raw ideas, from "you decide for us" to a yearly recap.
 2. **Against the vision** (decided in two minutes, three at a time, no feed).
    Out: chatbot, groups of three or more, a TV app, recap, badges, schedules.
 3. **Against the data.** Out: "leaving soon" and prices (TMDB has neither),
