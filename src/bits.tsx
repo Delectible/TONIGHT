@@ -1,6 +1,6 @@
 // Pieces more than one page uses.
 import {createContext, type ComponentChildren} from 'preact';
-import {useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'preact/hooks';
+import {useContext, useEffect, useMemo, useState} from 'preact/hooks';
 import {byId, elsewhere, region} from './data';
 import {search, type Role} from './core/search';
 import {word} from './core/cinema';
@@ -9,6 +9,7 @@ import {COUNTRIES, findOn, isFree, type Code} from './core/where';
 import {MINE} from './core/own';
 import type {load} from './core/store';
 import {DoneBy} from './DoneBy';
+import {Trailer} from './Trailer';
 import {clock, episodes, reasons, type Why} from './core/evening';
 import {short, start, type At} from './core/series';
 import {FAVORITES, GENRES, MOODS, MOST_GENRES, isShort, total, type Known, type Loves, type Prefs, type Status, type Title} from './core/types';
@@ -75,21 +76,6 @@ export function Answers({name, prefs, set}: {name?: string} & Part) {
   return <><Asked name={name} prefs={prefs} on={on} tap={k => setOn(on === k ? '' : k)} />{Part && <div class="change"><Part prefs={prefs} set={set} solo={!name} hearts={name === 'You'} /><button class="plain" onClick={() => setOn('')}>Done</button></div>}</>;
 }
 
-/** Nothing is asked of YouTube before a tap. The downloaded file can't play it inside, so there it's a link. */
-export function Trailer({t}: {t: Title}) {
-  const [open, setOpen] = useState(false), url = 'https://www.youtube.com/watch?v=' + t.trailer;
-  if (!t.trailer) return null;
-  const inside = <><Icon name="trailer" />Trailer</>, label = `Trailer for ${t.name}`;
-  return location.protocol.startsWith('http') ? <><button class="chip trailer" aria-label={label} onClick={() => setOpen(true)}>{inside}</button>{open && <Screen t={t} url={url} close={() => setOpen(false)} />}</>
-    : <a class="chip trailer" aria-label={label} href={url} target="_blank" rel="noopener noreferrer">{inside}</a>;
-}
-function Screen({t, url, close}: {t: Title; url: string; close: () => void}) {
-  const box = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => { const b = box.current!, from = document.activeElement as HTMLElement | null, away = () => b.close(); b.showModal(); addEventListener('hashchange', away); return () => { removeEventListener('hashchange', away); from?.focus?.({preventScroll: true}); }; }, []);
-  return <dialog ref={box} class="screen" aria-label={`Trailer for ${t.name}`} onClose={close} onClick={e => { if (e.target === box.current) box.current!.close(); }}>
-    <div class="film"><iframe {...{credentialless: true}} src={`https://www.youtube-nocookie.com/embed/${t.trailer}?autoplay=1&playsinline=1&rel=0`} title={`Trailer for ${t.name}`} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" /></div>
-    <div class="row"><b>{t.name}</b><a href={url} target="_blank" rel="noopener noreferrer">Open on YouTube</a><button class="quiet flat" autoFocus onClick={() => box.current!.close()}><Icon name="close" />Close</button></div></dialog>;
-}
 export function Questions({couple, title, sub, prefs, set, button, busy, next, hearts}: {hearts?: boolean; busy?: boolean; couple?: boolean; title: string; sub: string; prefs: Prefs; set: (p: Prefs) => void; button: string; next: () => void}) {
   return <div class={'questions' + (couple ? ' blush' : '')}><h2 tabIndex={-1}>{title}</h2><p class="sub">{sub}</p>
     {[[couple ? Start : From, Mood, Genre], [Kinds, Time]].map((side, n) => <div key={n} class="side">{side.map((Part, i) => <Part key={i} prefs={prefs} set={set} solo={!couple} hearts={hearts} />)}</div>)}
@@ -120,7 +106,7 @@ export function Where({title: t, services, shared, cinema, yours: ours, apart, h
   const service = (s: string) => { const page = t.links[s], find = page ? undefined : findOn(s, t.name, c); return page || find
     ? <a key={s} class="watch" href={page ?? find} target="_blank" rel="noopener noreferrer" onClick={() => opened(t)} aria-label={page ? `Open ${t.name} on ${s}` : `Look for ${t.name} on ${s}`}><Logo name={s} /><span><Icon name={page ? 'play' : 'search'} />{page ? 'Open' : 'Find'}</span></a> : <Logo key={s} name={s} />; };
   const row = (title: string, l: string[]) => l.length > 0 && <div><h4>{title}</h4><div class="logos">{l.map(service)}</div></div>;
-  return <div class="where"><div class="ways-in"><Trailer t={t} />{!shared && byId.has(t.id) && <a class="chip alike-link" href={'#/like/' + t.id.replace('tmdb-', '')} aria-label={`More like ${t.name}`}><Icon name="like" />More like this</a>}{!shared && <Send t={t} />}</div>
+  return <div class="where"><div class="ways-in"><Trailer t={t} shared={shared} on={mine.find(s => t.links[s])} />{!shared && byId.has(t.id) && <a class="chip alike-link" href={'#/like/' + t.id.replace('tmdb-', '')} aria-label={`More like ${t.name}`}><Icon name="like" />More like this</a>}{!shared && <Send t={t} />}</div>
     {yours && <div class="yours"><h4>You own it</h4><p><Icon name="watched" />On disc, or bought. <button class="plain" onClick={() => own(t)}>Not mine after all</button></p></div>}
     {has && <div class="yours"><h4>{has === 'both' ? 'You both own it' : has === 'me' ? 'You own it' : 'They own it'}</h4><p><Icon name="watched" />On disc, or bought.</p></div>}
     {ours && ours.length > 0 && !apart ? <>{row('Included with your services', mine.filter(s => ours.includes(s)))}{row('Included with theirs', mine.filter(s => !ours.includes(s)))}</> : row(ours && apart ? 'You both have it on' : shared ? 'Included tonight with' : mine.every(isFree) ? 'Free on your services' : 'Included with your services', mine)}

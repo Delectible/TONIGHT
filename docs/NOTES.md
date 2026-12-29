@@ -125,9 +125,28 @@ an evening ends at 5 in the morning). Earlier ones go behind the rest.
 
 ## Trailers
 The catalog keeps one YouTube id per title: the first official English trailer
-that YouTube's oEmbed says exists and may play on other pages. It plays in a
-dialog from youtube-nocookie.com; nothing is asked of YouTube before a tap. From
-a downloaded file YouTube refuses to play inside, so there it's a link.
+that YouTube's oEmbed says exists and may play on other pages. Nothing is asked
+of YouTube before a tap. From a downloaded file YouTube refuses to play inside,
+so there it's a link.
+
+The theater (`Trailer.tsx`, `core/player.ts`):
+- The picture is YouTube's (youtube-nocookie.com, `controls=0`), the buttons are
+  ours. YouTube's rules: nothing in front of the picture, its links and end
+  screen stay, at least 200 x 200, no playing on in the background (we pause when
+  the page is hidden). So the buttons are beside or under it, never over it.
+- We speak YouTube's own messages (`listening`, `command`, `infoDelivery`)
+  without loading its script. That language isn't documented. If it doesn't
+  answer in 6 seconds, YouTube's own buttons come back; if nothing loads, it says so.
+- Subtitles: YouTube may begin with them on, so ours says off or on at the start.
+  From a cloud session YouTube answers 429 for the subtitle text: hand it a made-up
+  `timedtext` (`json3`) to see them. Long jumps stall there too, also in YouTube's
+  own player.
+- A browser that won't start with sound (iPhones, probably) starts muted, with
+  "Tap the speaker for sound"; if even that fails, "Tap the picture".
+- Four layouts: a phone upright (edge to edge), small phones, on its side (buttons
+  next to the picture, from 304 px high), and the rest. `trailer.spec.ts` checks
+  twelve sizes. iPhones have no full screen for pages, so no button there.
+- A `dialog` can't go full screen itself; `.house` inside it does.
 
 ## Series
 `series.ts`. An entry with status `watching` holds the next episode to watch.
