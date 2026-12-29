@@ -208,8 +208,8 @@ Together. A heart and Not for me exclude each other; the last tap counts.
   `<input type=range>`, invisible and as big as the sky. So fingers, mouse,
   arrow keys and screen readers work everywhere, and nothing here handles a
   pointer itself. The far right is "No set time".
-- `--p` (0 to 1) is a registered CSS number, so the moon rides the curve when it
-  moves by itself. Browsers without `@property` jump there; nothing else changes.
+- `--p` (0 to 1) says where everything is; CSS puts it there at once, and
+  `glide` (Smooth, below) moves the moon along the curve.
 - While sliding only the words change (`draft`); the answer is set on `change`,
   because on the picks page every new answer deals again. The half hours don't
   move on while a finger is on them.
@@ -220,6 +220,21 @@ Together. A heart and Not for me exclude each other; the last tap counts.
 - Checked in Chromium, Firefox 162 and WebKitGTK 2.52 (Safari's engine, not
   Safari itself). `apt-get install webkit2gtk-driver` and Firefox's own download
   work in a cloud session; drive them with WebDriver and puppeteer-core.
+
+## Smooth (`smooth.ts`)
+
+- Chrome on Android draws a page 60 times a second at most, on any screen
+  (`kThrottleMainFrameTo60Hz`). Motion of `transform` and `opacity` runs on the
+  graphics layer, outside the page's own frames, so by design it isn't held.
+- Duel and Pawn Takes King get past it with a worker that shows Flutter's
+  canvas (`web/frames.js`, still a trial there). TONIGHT has no canvas, so that
+  script has nothing to hold on to here: the same goal, done with `glide`.
+- So: new motion moves `transform` or `opacity`, never a registered number,
+  `left`, `clip-path`. `evening.spec.ts` asks Chrome whether the moon runs there.
+- Fallbacks: no `animate`, or reduced motion: things are simply in place. A
+  phone later than 30 a second for most frames, twice in one visit: the blurred
+  light behind the page goes off until the next visit (`data-calm`).
+- Not yet measured on a real 120 Hz phone.
 
 ## Better together (`room.ts`, `Duo.tsx`)
 - Each phone brings its services, what it owns and what it saved (300 newest at

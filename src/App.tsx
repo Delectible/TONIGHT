@@ -19,6 +19,7 @@ import {HOME, Answers, Choice, Country, Ends, NotTonight, summed, time, Heart, H
 import {CinemaPage, CinemaRow} from './Cinema';
 import {Duo, How, HOSTED, Join, Paired, myPair, myRoom} from './Duo';
 import {ImportPage, Lib, News, NextFilm, TitlePage, useNext} from './Shelf';
+import {watch} from './smooth';
 import {Logo} from './logos';
 import {Icon, Mark, type IconName} from './icons';
 
@@ -123,6 +124,7 @@ export function App() {
 
   const TABS: [string, string, IconName][] = [['', 'Home', 'home'], ['search', 'Search', 'search'], ['library', 'Library', 'library'], ['services', 'Services', 'services']];
   const tab = TABS.findIndex(([p]) => p === path), glowing = !path || path.endsWith('picks') || path === 'duo' || path.startsWith('like/') || path.startsWith('title/');
+  useEffect(() => glowing ? watch() : undefined, [path]);
   return <div class="shell">
     <div class="room" aria-hidden="true">{glowing && lit.map((p, i) => <img key={p} src={'https://image.tmdb.org/t/p/w92' + p} alt="" class={i === spot ? 'on' : ''} />)}</div>
     <header class="top"><a class="wordmark" href="#/" aria-label="TONIGHT, home"><Mark />Tonight</a></header>

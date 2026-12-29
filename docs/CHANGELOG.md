@@ -83,3 +83,6 @@
 45. [~] 0.19.0, waits for a push. Your library does more: pick from your watchlist or
    watch again, the next film of a series, news about saved titles, lists from
    Letterboxd and IMDb, and what each service holds.
+46. [~] 0.19.0. As smooth as the screen allows, for everyone: the moon glides on
+   the graphics layer, which Chrome on Android doesn't hold to 60. A phone that
+   can't keep up gets a calmer page by itself.
