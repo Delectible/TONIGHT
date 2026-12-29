@@ -7,7 +7,7 @@ const phones: BrowserContext[] = []; test.afterEach(async () => { await Promise.
 async function phone(browser: Browser, errors: string[], services = ['Netflix', 'Hulu'], more: object = {}) {
   const {viewport, isMobile, hasTouch} = test.info().project.use, context = await browser.newContext({viewport, isMobile, hasTouch}), page = await context.newPage(); phones.push(context);
   page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL/.test(m.text())) errors.push(m.text()); });
-  await page.goto(SITE); await page.evaluate(s => { localStorage.tonight_v1 = JSON.stringify(s); }, {country: 'US', services, library: {}, ...more}); await page.reload(); await expect(page.getByRole('heading', {level: 1})).toBeVisible(); return page;
+  await page.goto(SITE); await page.waitForFunction(() => localStorage.tonight_v1?.includes('"snap"')); /* a new page's own first save */ await page.evaluate(s => { localStorage.tonight_v1 = JSON.stringify(s); }, {country: 'US', services, library: {}, ...more}); await page.reload(); await expect(page.getByRole('heading', {level: 1})).toBeVisible(); return page;
 }
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 const same = (p: Page) => p.locator('section.same'), home = async (p: Page) => { await p.goto(SITE + '#/'); await p.reload(); await expect(p.getByRole('heading', {level: 1})).toBeVisible(); };

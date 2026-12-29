@@ -10,7 +10,7 @@ const phones: BrowserContext[] = [], errors: string[] = []; test.afterEach(async
 async function phone(browser: Browser, services = ['Netflix'], more: object = {}) {
   const {viewport, isMobile, hasTouch} = test.info().project.use, context = await browser.newContext({viewport, isMobile, hasTouch}), page = await context.newPage(); phones.push(context);
   page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL/.test(m.text())) errors.push(m.text()); });
-  await page.goto(SITE); await page.evaluate(s => { localStorage.tonight_v1 = JSON.stringify(s); }, {country: 'US', services, library: {}, ...more}); await page.reload(); await expect(page.getByRole('heading', {level: 1})).toBeVisible(); return page;
+  await page.goto(SITE); await page.waitForFunction(() => localStorage.tonight_v1?.includes('"snap"')); /* a new page's own first save */ await page.evaluate(s => { localStorage.tonight_v1 = JSON.stringify(s); }, {country: 'US', services, library: {}, ...more}); await page.reload(); await expect(page.getByRole('heading', {level: 1})).toBeVisible(); return page;
 }
 const stored = (p: Page) => p.evaluate(() => JSON.parse(localStorage.tonight_v1)), cards = (p: Page) => p.locator('.card').evaluateAll(e => e.map(x => (x as HTMLElement).dataset.title!));
 async function pair(a: Page, b: Page, apart = false) { await a.getByRole('button', {name: /Together/}).click(); if (apart) await a.getByRole('button', {name: 'Apart', exact: true}).click(); await fits(a); await shot(a, 'how' + (apart ? '-apart' : '')); await a.getByRole('button', {name: /Two phones/}).click(); await b.goto(await a.getByLabel('Link to join').inputValue()); }
