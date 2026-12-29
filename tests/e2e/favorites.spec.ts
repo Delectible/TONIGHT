@@ -4,7 +4,7 @@ const APP = process.env.APP ?? 'file://' + process.cwd() + '/dist/index.html';
 const test = base.extend<{errors: string[]}>({errors: [async ({page}, use) => { const e: string[] = []; page.on('pageerror', x => e.push(String(x))); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL/.test(m.text())) e.push(m.text()); }); await use(e); expect(e).toEqual([]); }, {auto: true}]});
 const film = DATA.find(t => t.name === 'Superbad')!, show = DATA.find(t => t.name === 'Severance')!;
 const art = (t: typeof film) => ({name: t.name, type: t.type, year: t.year, poster: t.poster});
-const seed = async (page: Page, more: object = {}) => { await page.goto(APP); await page.evaluate(m => { localStorage.tonight_v1 = JSON.stringify({country: 'US', services: ['Netflix', 'Hulu', 'Apple TV', 'HBO Max'], library: {}, ...m}); }, more); await page.reload(); await expect(page.getByRole('navigation', {name: 'Main'})).toBeVisible({timeout: 15_000}); };
+const seed = async (page: Page, more: object = {}) => { await page.goto(APP); await page.waitForFunction(() => localStorage.tonight_v1?.includes('"snap"')); await page.evaluate(m => { localStorage.tonight_v1 = JSON.stringify({country: 'US', services: ['Netflix', 'Hulu', 'Apple TV', 'HBO Max'], library: {}, ...m}); }, more); await page.reload(); await expect(page.getByRole('navigation', {name: 'Main'})).toBeVisible({timeout: 15_000}); };
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.tonight_v1));
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 // Not the cinema row: its covers load as you scroll to them.

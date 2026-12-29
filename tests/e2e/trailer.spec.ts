@@ -39,6 +39,11 @@ test('a browser that won’t start with sound: starts without, and says how to g
   const shy = PLAYER.replace("setTimeout(()=>{s=1;all()},100);return", "s=-1;all();return").replace("if(d.func==='playVideo')s=1", "if(d.func==='playVideo'&&m)s=1"), {box} = await open(page, shy), b = (name: string) => box.getByRole('button', {name, exact: true});
   await b('Play').click(); await expect(b('Play')).toBeVisible(); await expect(b('Pause')).toBeVisible({timeout: 4000}); await expect(box.getByRole('status')).toHaveText('Tap the speaker for sound.'); await b('Sound on').click(); await expect(box.getByRole('status')).toHaveText(''); await expect(b('Sound off')).toBeVisible(); await expect(b('Pause')).toBeVisible();
 });
+test('a player that’s there at once, before we listen, is still heard', async ({page}) => {
+  // The page's own timers run late, as on a busy phone; the player's don't.
+  await page.addInitScript(() => { if (top !== window) return; const later = window.setTimeout.bind(window); (window as any).requestAnimationFrame = (f: FrameRequestCallback) => later(() => f(performance.now()), 700); (window as any).setTimeout = (f: () => void, ms = 0, ...a: unknown[]) => later(f, ms < 200 ? 700 : ms, ...a); });
+  const {box} = await open(page); await expect(box.getByRole('button', {name: 'Pause'})).toBeVisible({timeout: 4000});
+});
 test('no way to reach YouTube: it says so, and never leaves dead buttons', async ({page}) => {
   await page.clock.install(); const {box} = await open(page); await expect(box.getByRole('button', {name: 'Pause'})).toBeVisible(); await box.getByRole('button', {name: 'Close'}).click();
   await page.unroute(/youtube-nocookie/); await page.route(/youtube-nocookie/, () => { /* never answers */ }); await page.getByRole('button', {name: 'Trailer for Severance'}).click(); await page.clock.runFor(5500); await expect(box.getByRole('status')).toHaveText('One moment…');

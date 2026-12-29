@@ -12,7 +12,7 @@ const phones: BrowserContext[] = []; test.afterEach(async () => { await Promise.
 async function phone(browser: Browser, errors: string[], library: object = {}, services = ['Netflix', 'Hulu', 'Disney+', 'HBO Max']) {
   const {viewport, isMobile, hasTouch} = test.info().project.use, context = await browser.newContext({viewport, isMobile, hasTouch}), page = await context.newPage(); phones.push(context);
   page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL/.test(m.text())) errors.push(m.text()); });
-  await page.goto(SITE); await page.evaluate(([services, library]) => { localStorage.tonight_v1 = JSON.stringify({services, library}); }, [services, library]); await page.reload(); return page;
+  await page.goto(SITE); await page.waitForFunction(() => localStorage.tonight_v1?.includes('"snap"')); await page.evaluate(([services, library]) => { localStorage.tonight_v1 = JSON.stringify({services, library}); }, [services, library]); await page.reload(); return page;
 }
 async function start(a: Page) {
   await a.getByRole('button', {name: /Together/}).click(); await a.getByRole('button', {name: /Two phones/}).click();

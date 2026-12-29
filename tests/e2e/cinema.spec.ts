@@ -7,7 +7,7 @@ const shot = (page: Page, n: string, whole = true) => page.screenshot({path: `sh
 const day = (n: number) => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const real = JSON.parse(JSON.stringify(DATA.find(t => t.name === 'Superbad')!));
 const film = (n: number, name: string, opens: string, cert = 'PG') => ({...real, id: 'tmdb-movie-90000000' + n, name, opens, cert, on: {US: '|||'}, links: undefined});
-const seed = async (page: Page, more: object = {}) => { await page.goto(SITE); await page.evaluate(m => { localStorage.tonight_v1 = JSON.stringify({country: 'US', services: ['Netflix'], library: {}, ...m}); }, more); await page.reload(); await expect(page.getByRole('heading', {level: 1})).toBeVisible(); };
+const seed = async (page: Page, more: object = {}) => { await page.goto(SITE); await page.waitForFunction(() => localStorage.tonight_v1?.includes('"snap"')); await page.evaluate(m => { localStorage.tonight_v1 = JSON.stringify({country: 'US', services: ['Netflix'], library: {}, ...m}); }, more); await page.reload(); await expect(page.getByRole('heading', {level: 1})).toBeVisible(); };
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 const row = (page: Page) => page.locator('section.cinema');
 

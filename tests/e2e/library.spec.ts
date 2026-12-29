@@ -6,7 +6,7 @@ const T = DATA;
 const good = T.find(t => t.name === 'The Good Place')!, sev = T.find(t => t.name === 'Severance')!;
 const test = base.extend<{errors: string[]}>({errors: [async ({page}, use) => { const e: string[] = []; page.on('pageerror', x => e.push(String(x))); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL/.test(m.text())) e.push(m.text()); }); await use(e); expect(e).toEqual([]); }, {auto: true}]});
 const E = (t: typeof good, x: object) => ({name: t.name, type: t.type, year: t.year, poster: t.poster, at: Date.now(), ...x});
-const seed = async (page: Page, library: object, url = APP) => { await page.goto(url); await page.evaluate(l => { localStorage.tonight_v1 = JSON.stringify({services: ['Hulu', 'Apple TV'], library: l}); }, library); await page.reload(); };
+const seed = async (page: Page, library: object, url = APP) => { await page.goto(url); await page.waitForFunction(() => localStorage.tonight_v1?.includes('"snap"')); await page.evaluate(l => { localStorage.tonight_v1 = JSON.stringify({services: ['Hulu', 'Apple TV'], library: l}); }, library); await page.reload(); };
 const stored = (page: Page, id: string) => page.evaluate(i => JSON.parse(localStorage.tonight_v1).library[i], id);
 const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 const shot = (page: Page, n: string) => page.screenshot({path: `shots/${test.info().project.name}-${n}.png`, fullPage: true});

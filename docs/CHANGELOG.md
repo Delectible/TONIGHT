@@ -86,6 +86,8 @@
 46. [x] -> 0.19.0, 2026-12-29. As smooth as the screen allows, for everyone: the moon glides on
    the graphics layer, which Chrome on Android doesn't hold to 60. A phone that
    can't keep up gets a calmer page by itself.
-47. [~] 0.20.0, waits for a push. Trailers in a small theater of our own: play, 10
+47. [x] -> 0.20.0, 2026-12-29. Trailers in a small theater of our own: play, 10
    seconds back and on, a moon to slide, subtitles, sound, full screen, save it or
    open it on your service. A layout for every screen, also a phone on its side.
+48. [x] -> 0.20.1, 2026-12-29. A trailer that loads before we listen no longer leaves
+   the buttons dead for 15 seconds.

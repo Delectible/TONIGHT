@@ -29,6 +29,8 @@ function Screen({t, url, on, shared, close}: {t: Title; url: string; on?: string
   const [mute, setMute] = useState(kept.mute), [tracks, setTracks] = useState<Track[]>([]), [subs, setSubs] = useState(kept.subs), [wrong, setWrong] = useState(false), [slow, setSlow] = useState(false), [full, setFull] = useState(false), [came, setCame] = useState(false);
   // What you asked for shows at once; YouTube, still loading perhaps, agrees a moment later.
   const [wish, setWish] = useState<boolean | null>(null); useEffect(() => { if (wish === null) return; const i = setTimeout(() => setWish(null), 8000); return () => clearTimeout(i); }, [wish]);
+  // The picture may be there before anyone listens for it.
+  const there = useRef(false), arrived = useRef(() => {}), theirs = () => { there.current = false; setOurs(false); };
   const sought = useRef({to: 0, at: 0}), tell = (f: string, ...args: unknown[]) => film.current?.contentWindow?.postMessage(say(f, args), YT);
 
   useLayoutEffect(() => {
@@ -40,10 +42,10 @@ function Screen({t, url, on, shared, close}: {t: Title; url: string; on?: string
   }, []);
 
   useEffect(() => {
-    setCame(false); const f = film.current!;
-    if (!ours) { setSlow(false); const i = setTimeout(() => setSlow(true), 8000), here = () => { clearTimeout(i); setCame(true); }; f.addEventListener('load', here); return () => { clearTimeout(i); f.removeEventListener('load', here); }; }
+    setCame(false); const greet = (f: () => void) => { arrived.current = f; if (there.current) f(); };
+    if (!ours) { setSlow(false); const i = setTimeout(() => setSlow(true), 8000), here = () => { clearTimeout(i); setCame(true); }; greet(here); return () => clearTimeout(i); }
     // Some browsers say nothing when a page can't be reached, so it doesn't wait for that.
-    let answered = false, tries = 0, timer = window.setTimeout(() => setOurs(false), 15_000);
+    let answered = false, tries = 0, timer = window.setTimeout(theirs, 15_000);
     const heard = (h: Heard) => {
       if (h.ready && !answered) { answered = true; clearTimeout(timer); setReady(true); if (kept.mute) tell('mute'); }
       if (h.state !== undefined) { const st = h.state; setState(st); setWish(w => st === 0 || w === true && st === 1 || w === false && st === 2 ? null : w); } if (h.long) setLong(h.long); if (h.wrong) setWrong(true);
@@ -53,10 +55,10 @@ function Screen({t, url, on, shared, close}: {t: Title; url: string; on?: string
       if (h.now !== undefined && (Date.now() - sought.current.at > 900 || Math.abs(h.now - sought.current.to) < 1.5)) setNow(h.now);
     };
     const listen = (e: MessageEvent) => { if (e.origin === YT && e.source === film.current?.contentWindow) heard(hear(e.data)); };
-    const ask = () => { if (answered) return; if (++tries > 12) { setOurs(false); return; } film.current?.contentWindow?.postMessage(JSON.stringify({event: 'listening', id: 1, channel: 'widget'}), YT); timer = window.setTimeout(ask, 500); };
+    const ask = () => { if (answered) return; if (++tries > 12) { theirs(); return; } film.current?.contentWindow?.postMessage(JSON.stringify({event: 'listening', id: 1, channel: 'widget'}), YT); timer = window.setTimeout(ask, 500); };
     const loaded = () => { clearTimeout(timer); setCame(true); ask(); };
-    addEventListener('message', listen); f.addEventListener('load', loaded);
-    return () => { clearTimeout(timer); removeEventListener('message', listen); f.removeEventListener('load', loaded); };
+    addEventListener('message', listen); greet(loaded);
+    return () => { clearTimeout(timer); removeEventListener('message', listen); };
   }, [ours]);
   // iPhones and some browsers won't start it with sound, but will without. Then a tap on the speaker is all that's missing; and if even that is refused, one on the picture.
   const begun = state > 0 && state !== 5 || now > 0, [quiet, setQuiet] = useState(false);
@@ -84,7 +86,7 @@ function Screen({t, url, on, shared, close}: {t: Title; url: string; on?: string
     <div class="house" ref={house} data-playing={playing || undefined}>
       <img class="glow" src={'https://image.tmdb.org/t/p/w92' + t.poster} alt="" aria-hidden="true" />
       <header><p><b>{t.name}</b><span>{t.year} {kind(t)}</span></p><button class="knob" aria-label="Close" onClick={() => box.current!.close()}><Icon name="close" /></button></header>
-      <div class="film"><iframe key={String(ours)} ref={film} {...{credentialless: true}} src={src} title={`Trailer for ${t.name}`} tabIndex={ours ? -1 : undefined} allow="autoplay; encrypted-media; fullscreen" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" /></div>
+      <div class="film"><iframe key={String(ours)} ref={film} onLoad={() => { there.current = true; arrived.current(); }} {...{credentialless: true}} src={src} title={`Trailer for ${t.name}`} tabIndex={ours ? -1 : undefined} allow="autoplay; encrypted-media; fullscreen" allowFullScreen referrerpolicy="strict-origin-when-cross-origin" /></div>
       <p class="word" role="status">{word}</p>
       {ours && !wrong && <div class="booth" role="group" aria-label="Player">
         <div class="reel" data-drag={draft !== null || undefined} style={{'--p': long ? Math.min(1, p / long) : 0}}><time>{at(p)}</time>
