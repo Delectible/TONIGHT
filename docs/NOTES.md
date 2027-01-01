@@ -250,7 +250,7 @@ Together. A heart and Not for me exclude each other; the last tap counts.
 - The button is three tickets standing in a slot: they come up from behind its lower
   edge (a clip path with its rounded corners), carry its lettering, cover the old
   covers, wait for the new ones to load (1.3 s at most) and go back down to become
-  the next button. About a second. No button pressed: they come from below the screen.
+  the next button. About a second, every time (Luca, 2027-01-01). No button pressed: they come from below the screen.
 - Not for a reload, a way back, a swap after Not tonight, or who asked for less motion.
   Scrolling ends it at once. `tonight_dealt` in this tab remembers what was dealt.
 - There's no Answers button any more: the answers above the covers do that.
