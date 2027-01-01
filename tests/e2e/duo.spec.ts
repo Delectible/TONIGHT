@@ -7,7 +7,10 @@ const shot = (page: Page, name: string) => page.screenshot({path: `shots/${test.
 const ids = (p: Page) => p.locator('.card').evaluateAll(e => e.map(x => (x as HTMLElement).dataset.title!));
 
 // Closed after each test, or they'd keep asking the server and use up its limit for the next one.
-const phones: BrowserContext[] = []; test.afterEach(async () => { await Promise.all(phones.splice(0).map(c => c.close())); });
+const phones: BrowserContext[] = []; test.afterEach(async () => {
+  // Seen twice on the live site on 2027-01-01 and never since: no cards after both answered. What did the phones say?
+  if (test.info().status !== test.info().expectedStatus) for (const [i, c] of phones.entries()) for (const p of c.pages()) console.log(`phone ${i + 1}, ${p.url()}: ` + (await p.locator('main').innerText().catch(() => 'no page')).slice(0, 400));
+  await Promise.all(phones.splice(0).map(c => c.close())); });
 /** A phone of its own: nothing shared with the other one. */
 async function phone(browser: Browser, errors: string[], library: object = {}, services = ['Netflix', 'Hulu', 'Disney+', 'HBO Max']) {
   const {viewport, isMobile, hasTouch} = test.info().project.use, context = await browser.newContext({viewport, isMobile, hasTouch}), page = await context.newPage(); phones.push(context);
