@@ -145,6 +145,11 @@ The rest is in `METHOD.md`, "Talking with Luca".
 - **A new web address** drops a few percent of connections from a cloud
   session at first (502 on CONNECT; gone within about 2.5 hours). Retry live
   checks, and compare with an older address before blaming the app.
+- One site leading into another without a seam: use the next app's own first
+  picture, in its own layers, from the first moment; a simpler drawing that
+  fades into the real one looks broken. Compare the last frame with the app's
+  first by pixels. Move plain boxes, not parts inside an SVG. Release the app
+  first, then the site that leads into it.
 
 ## Flutter gotchas
 - Flutter `Image` resets its frame state on a provider change even with
@@ -165,6 +170,11 @@ The rest is in `METHOD.md`, "Talking with Luca".
   and the browser work every path and clip out again each frame. Keep
   detailed art that doesn't change as an image (`Picture.toImageSync`),
   redrawn after the app returns from the background.
+- 120 Hz on Android: the display mode alone left an adaptive (LTPO) Pixel near
+  60. Ask by mode id and rate, vote on Flutter's `SurfaceView`
+  (`setFrameRate`), and on Android 15+ opt out of the power-saving cap; again
+  on resume and when the surface is remade. Copy Sisyphus's `MainActivity.kt`.
+  Check by the gaps between frames, not by what the display says; offer 60.
 - Frame times arrive late, in batches: match them to what was on screen by
   `frameNumber`, and call a frame late by the screen's own rate (8.3 ms at
   120 Hz), not 16 ms.
@@ -196,6 +206,10 @@ The rest is in `METHOD.md`, "Talking with Luca".
   `pubspec.lock`. Stable 3.50 took Material out of the SDK (`material_ui`,
   `dart fix --code=migrate_design_widgets`), needs Java 21 for Android's lint
   and broke an unpinned build overnight. (Darkroom.)
+- A service worker of your own in a Flutter web app: the default
+  `flutter_bootstrap.js` also registers `flutter_service_worker.js`, which
+  removes itself and takes yours with it. Use a custom `web/flutter_bootstrap.js`
+  without `serviceWorkerSettings`. (Sisyphus, Flutter 3.47.)
 - `rootBundle` reads files over 50 KB on another isolate, which a widget
   test's clock never lets finish: load them in `tester.runAsync` first.
 - A form's main button at the end of a scrolling page falls off small

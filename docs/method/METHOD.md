@@ -7,7 +7,8 @@
    limits, things worth knowing and "done when", and turns every open
    choice into a tap-to-answer question with a recommended pick.
 3. **Go.** Luca marks ideas Go, whenever.
-4. **Carry out.** On "carry out the planner", Claude builds the whole batch
+4. **Carry out.** On Send (a button on the planner) or "carry out the
+   planner", Claude fixes the open bugs, then builds the whole batch
    without coming back for questions: the answers, picks and notes are
    already there.
 5. **Prove.** Checked here first (tests, screenshots, measurements), then
@@ -20,14 +21,19 @@
   Search first; merge doubles.
 - **Log bugs:** any problem seen (by him, a test, a screenshot, reading the
   code) goes on the planner the same turn, fixed now or not: how bad, where
-  seen, steps, cause (say if it's a guess), suggested fix. Offer the worst
-  open ones with each batch.
+  seen, steps, cause (say if it's a guess), suggested fix.
+- **Fix bugs before a push:** all open ones, or a try at each. Still open when
+  Luca says push: say so once; what Luca says can wait, waits (`planner/README.md`).
 - **Develop:** sharpen older ideas as you learn. Each can be built from its
   own text alone, and says what a good moment for it is (`cue`).
 - **Suggest:** with each batch, 1 to 3 new ideas that grew out of the work,
   with a recommendation.
-- **Spar:** for an open goal where a wrong pick costs a build, offer `spar`
-  (`spar/SKILL.md`: opposed agents, several rounds) in one line. Never unasked.
+- **Three skills:** `brainstorm` (many ideas), `spar` (one open thing that has to be
+  great, opposed agents), `deep-dive` (one goal, pass after pass, until nothing's left
+  to find). `BRIEF.md` says which one fits and how a few words become a good brief:
+  that's Claude's work, never Luca's, and Luca doesn't have to name one. Start when
+  that's what Luca wants; offer it in one line when it's your own thought, or before a
+  long stretch away. The same check asked for a second time is a deep dive.
 - **Lump in:** before a batch, look for ideas touching the same screens or
   code, and name them. Only what he marked Go gets built.
 - **Remind:** when an idea's moment comes, say so in a line or two.
@@ -43,7 +49,7 @@
 
 ## Release words
 Each project's CLAUDE.md says exactly what these do there.
-- **push**: send the batch to testers. Nothing goes out without it.
+- **push**: send the batch to testers. Nothing goes out without it. Open bugs first.
 - **publish**: to the public. Always shows what will be sent first.
 
 ## Where things live
