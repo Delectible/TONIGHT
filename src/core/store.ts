@@ -21,6 +21,8 @@ export function read(area: () => Storage, key: string) { try { return parse(area
 /** False when the browser refuses (private mode, storage full), so the app can say so. */
 function write(area: () => Storage, key: string, v: unknown) { try { area().setItem(key, JSON.stringify(v)); return true; } catch { return false; } }
 const local = () => localStorage, session = () => sessionStorage;
+/** Small things for this tab only, until it closes. */
+export const remembered = (k: string): string | null => read(session, 'tonight_' + k), remember = (k: string, v: string) => { write(session, 'tonight_' + k, v); };
 
 const strings = (v: unknown): string[] => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
 export function load(titles: Title[]): Saved {

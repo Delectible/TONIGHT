@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 // Runs the built single file (npm run build first) the way it's really opened, with live covers.
 import {expect, test as base, type Page} from '@playwright/test';
-import {DATA, elsewhere, region} from './data';
+import {DATA, elsewhere, region, front} from './data';
 // APP=https://… runs the same tests on the live site.
 const APP = process.env.APP ?? 'file://' + process.cwd() + '/dist/index.html';
 const get = (id: string) => DATA.find(t => t.id === id)!;
@@ -26,8 +26,9 @@ const pick = (page: Page, group: string, option: string) => page.getByRole('grou
 const cards = (page: Page) => page.locator('.card').evaluateAll(e => e.map(x => (x as HTMLElement).dataset.title!));
 /** Real pixels, and the picture belongs to that title's id. */
 async function coversReal(page: Page, scope = 'main', max = 99) {
-  const items = page.locator(`${scope} [data-title]`); await items.first().waitFor(); const n = Math.min(await items.count(), max); expect(n).toBeGreaterThan(0);
-  for (let i = 0; i < n; i++) { const it = items.nth(i), img = it.locator('.poster img'), t = get((await it.getAttribute('data-title'))!);
+  await expect(page.locator('.sheets')).toHaveCount(0);
+  const items = page.locator(`${scope} [data-title]:has(.poster), ${scope} [data-cover]`); await items.first().waitFor(); const n = Math.min(await items.count(), max); expect(n).toBeGreaterThan(0);
+  for (let i = 0; i < n; i++) { const it = items.nth(i), img = it.locator('.poster img'), t = get((await it.getAttribute('data-title') ?? await it.getAttribute('data-cover'))!);
     await it.scrollIntoViewIfNeeded(); await expect(img, t.name).toBeVisible();
     await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth), {message: t.name, timeout: 15000}).toBeGreaterThan(200);
     expect(await img.getAttribute('src')).toContain(t.poster); expect(await img.getAttribute('alt')).toBe(t.name + ' poster'); }
@@ -99,7 +100,7 @@ test('your answers sit above the picks, and changing one there deals again', asy
   await said.getByRole('button', {name: 'Crime'}).click(); await pick(page, 'Genre', 'Action'); await expect(said).toContainText('Crime and Action'); await shot(page, 'answers-change'); await noSideScroll(page);
   for (const t of (await cards(page)).map(get)) for (const g of ['Comedy', 'Crime', 'Action']) expect(t.genres).toContain(g);
   await page.getByRole('button', {name: 'Done'}).click(); await said.getByRole('button', {name: 'Movies and series'}).click(); await pick(page, 'Movie or series', 'Series'); for (const t of (await cards(page)).map(get)) expect(t.type).toBe('TV');
-  await page.getByRole('button', {name: 'Answers'}).click(); await expect(page.getByRole('button', {name: 'Action', exact: true})).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack(); await expect(page.getByRole('button', {name: 'Action', exact: true})).toHaveAttribute('aria-pressed', 'true');
 });
 test('trailers: a link in the downloaded file; on the site it plays over the page and stops when closed', async ({page}) => {
   if (!APP.startsWith('http')) { await open(page); await page.goto(APP + '#/search?q=Severance'); await expect(page.locator('[data-title="tmdb-tv-95396"] a.trailer')).toHaveAttribute('href', /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/); }
@@ -115,7 +116,7 @@ test('trailers: a link in the downloaded file; on the site it plays over the pag
 test('save, watched and not-for-me: cards hold still, survive reload, leave the picks', async ({page}) => {
   await open(page); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click();
   const before = await cards(page); await page.getByRole('button', {name: 'Three more'}).click(); await expect.poll(async () => (await cards(page))[0]).not.toBe(before[0]); const now = await cards(page);
-  const mark = (i: number, m: string) => page.locator('.card').nth(i).locator(`[data-mark=${m}]`).click();
+  const mark = async (i: number, m: string) => (await front(page, i)).locator(`[data-mark=${m}]`).click();
   await mark(0, 'saved'); await mark(1, 'watched'); await mark(2, 'skip'); expect(await cards(page)).toEqual(now);
   await page.reload(); await expect.poll(() => cards(page)).toEqual(now); await coversReal(page);
   await page.getByRole('link', {name: 'Library'}).click();
@@ -149,20 +150,19 @@ test('the next evening starts with three others', async ({page}) => {
   await page.clock.setSystemTime(new Date('2026-12-23T20:00:00')); await page.reload(); const two = await evening(); expect(two.some(x => one.includes(x))).toBe(false);
 });
 
-test('look: own fonts, no browser outline after a tap, a mark on the keyboard, covers turned face up', async ({page}) => {
+test('look: own fonts, no browser outline after a tap, a mark on the keyboard, covers in view', async ({page}) => {
   await open(page); expect(await page.evaluate(async () => { await document.fonts.ready; return ['Rakkas', 'Familjen'].map(f => [...document.fonts].some(x => x.family === f && x.status === 'loaded')); })).toEqual([true, true]);
   await page.getByRole('button', {name: /Just Me/}).click(); const chip = page.getByRole('button', {name: 'Drama'}); await chip.click();
   expect(await chip.evaluate(e => [getComputedStyle(e).outlineStyle, getComputedStyle(e).getPropertyValue('-webkit-tap-highlight-color')])).toEqual(['none', 'rgba(0, 0, 0, 0)']);
   await page.keyboard.press('Tab'); expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid');
   await page.getByRole('button', {name: 'Find my picks'}).click(); await coversReal(page);
-  await expect.poll(() => page.locator('.card .poster').evaluateAll(a => a.map(e => getComputedStyle(e).transform))).toEqual(['none', 'none', 'none']);
-  expect(await page.locator('.card .back').evaluateAll(x => x.map(e => getComputedStyle(e).opacity)), 'the card back stays while it turns').toEqual(['1', '1', '1']);
-  await expect(page.locator('.room img.on')).toHaveCount(1); const mark = page.locator('.card').first().locator('[data-mark=watched]'); await mark.click(); await expect(page.locator('.card').first().locator('.flag.watched')).toBeVisible();
+  await expect.poll(() => page.locator('.line .poster').evaluateAll(a => a.map(e => getComputedStyle(e).transform))).toEqual(['none', 'none', 'none']);
+  await expect(page.locator('.room img.on')).toHaveCount(1); await (await front(page, 0)).locator('[data-mark=watched]').click(); await expect(page.locator('.cover').first().locator('.flag.watched')).toBeVisible();
 });
 
-test('leaving while the picks still swipe gives no error', async ({page}) => {
+test('leaving while the picks are still being dealt gives no error', async ({page}) => {
   await open(page); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click(); await expect(page.locator('.card')).toHaveCount(3);
-  await page.evaluate(async () => { const c = document.querySelector('.cards')!; for (let i = 1; i < 12; i++) { c.scrollLeft = i * 40; c.dispatchEvent(new Event('scroll')); if (i === 6) location.hash = '#/library'; await new Promise(requestAnimationFrame); } c.dispatchEvent(new Event('scroll')); });
+  await page.evaluate(async () => { await new Promise(requestAnimationFrame); location.hash = '#/library'; }); await expect(page.locator('.sheets')).toHaveCount(0);
   await expect(page.getByRole('heading', {name: 'Your library'})).toBeVisible();
 });
 
@@ -221,7 +221,7 @@ test('picks change with the country, and a title that isn’t there says so', as
   await open(page, ['Stan', 'SBS On Demand']); await page.goto(APP + '#/services'); await page.getByLabel('Watching in').selectOption('AU');
   await page.goto(APP + '#/'); await expect(page.getByText('Your services in Australia')).toBeVisible(); await page.getByRole('button', {name: /Just Me/}).click(); await page.getByRole('button', {name: 'Find my picks'}).click();
   await expect(page.locator('.card')).toHaveCount(3); for (const id of await page.locator('.card').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.title!))) expect(region('AU').byId.get(id)!.subs.some(s => ['Stan', 'SBS On Demand'].includes(s))).toBe(true);
-  for (const c of await page.locator('.card').all()) { await expect(c.getByText(/on your services|with your services/)).toBeVisible(); const id = (await c.getAttribute('data-title'))!;
+  for (const c of await page.locator('.card').all()) { await expect(c.getByText(/on your services|with your services/)).toHaveCount(1); const id = (await c.getAttribute('data-title'))!;
     expect((await c.locator('[data-logo]').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.logo!))).sort()).toEqual([...region('AU').byId.get(id)!.subs].sort()); }
   await page.waitForTimeout(1200); await shot(page, 'picks-au');
   await page.goto(APP + '#/search?q=' + encodeURIComponent(none.name)); const r = page.locator(`[data-title="${none.id}"]`).first(); await expect(r).toContainText('Not available in Australia right now'); await expect(r).toContainText('the United States'); await shot(page, 'nowhere');
