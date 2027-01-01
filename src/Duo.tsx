@@ -7,6 +7,7 @@ import {start} from './core/series';
 import {defaultPrefs, type Title} from './core/types';
 import {Icon} from './icons';
 import {Poster} from './Poster';
+import {Lineup, long, useFront} from './Lineup';
 import {Asked, Choice, listed, Country, Ends, Heart, Marks, Meta, Rental, Questions, Where, go, type Light, type MarkProps} from './bits';
 
 /** Two phones need the server; the downloaded file has none. */
@@ -114,7 +115,7 @@ function Keep({v, me, busy, act}: {v: View; me: Seat; busy: boolean; act: (a: st
     : v.pair === 'asked' ? <p role="status"><Icon name="two" /><b>Asked.</b> You’re paired once they tap it too.</p>
     : <><p><Icon name="two" /><b>{v.pair === 'theyAsk' ? 'They’d like to stay paired.' : 'The same two again another evening?'}</b> Then you start without a link. We keep a code, no names.{else_ && ' This replaces who you’re paired with now.'}</p><button class="quiet" disabled={busy} onClick={yes}>{v.pair === 'theyAsk' ? 'Yes, keep us paired' : 'Keep us paired'}</button></>}</section>;
 }
-export function Duo({bring, services, country, light, spot, library, mark, offered, like}: {/** From a title's page: what to start from. */ like?: string; bring: () => Brings; services: string[]; country: Code; light: Light; spot: number; offered: (ids: string[]) => void} & MarkProps) {
+export function Duo({bring, services, country, light, library, mark, offered, like}: {/** From a title's page: what to start from. */ like?: string; bring: () => Brings; services: string[]; country: Code; light: Light; offered: (ids: string[]) => void} & MarkProps) {
   const me = useRef(myRoom() ?? held).current, [v, setV] = useState<View | null>(null), [gone, setGone] = useState(''), [lost, setLost] = useState(false);
   const [prefs, setPrefs] = useState(defaultPrefs()), [editing, setEditing] = useState(false), {busy, error, run} = useTry(), newest = useRef(0), quietSince = useRef(Date.now());
   const take = (n: View) => { setLost(false); if (n.v < newest.current) return; if (n.v > newest.current) quietSince.current = Date.now(); newest.current = n.v; heed(me!, n); setV(n); };
@@ -140,8 +141,8 @@ export function Duo({bring, services, country, light, spot, library, mark, offer
   useEffect(() => { if (v?.ended) sit(null); }, [v?.ended]);
 
   const {byId} = region(v?.country ?? 'US'), picks = (v?.picks ?? []).flatMap(p => { const title = byId.get(p.id); return title ? [{...p, title}] : []; }), won = v?.result && 'id' in v.result ? byId.get(v.result.id) : undefined;
-  const posters = won ? [won.poster] : picks.map(p => p.title.poster), row = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { light(posters, 0); if (row.current) row.current.scrollLeft = 0; if (picks.length) offered(picks.map(p => p.id)); }, [v?.round, won?.id]);
+  const [front, turnTo] = useFront(won ? [won.id] : picks.map(p => p.title.id), won ? [won.poster] : picks.map(p => p.title.poster), light);
+  useLayoutEffect(() => { if (picks.length) offered(picks.map(p => p.id)); }, [v?.round, won?.id]);
   // A new step starts at the top, whichever phone caused it.
   const step = !v ? '' : won ? 'won' : v.result ? 'none' + v.round : v.round && !editing ? 'vote' + v.round : editing || !v.mine ? 'ask' : 'wait';
   useLayoutEffect(() => { if (step) scrollTo(0, 0); }, [step]);
@@ -184,17 +185,15 @@ export function Duo({bring, services, country, light, spot, library, mark, offer
     queue.current = queue.current.then(async () => {
       try { take(await call(`/${me.code}/vote`, {round, id: t.id, vote: x}, me.key)); } catch (e) { if (e instanceof Gone) { sit(null); setGone(e.message); } else setVoteError(`Your vote on ${t.name} didn’t go through. Tap it again.`); }
       if (sending.current[t.id] === x) delete sending.current[t.id]; redraw(n => n + 1); });
-    // On a phone, bring the next one that still needs a vote to the front.
-    const next = picks.findIndex((p, j) => j !== i && !votes[p.id]), el = row.current; if (el && next >= 0 && el.scrollWidth > el.clientWidth) setTimeout(() => el.scrollTo({left: (el.children[next] as HTMLElement).offsetLeft - 20, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}), 500); };
+    // The next one that still needs a vote comes forward.
+    const next = picks.findIndex((p, j) => j !== i && !votes[p.id]); if (next >= 0) setTimeout(() => turnTo(next), 500); };
   const done = picks.every(p => votes[p.id]);
-  const slid = () => { const el = row.current; if (!el) return; const w = el.scrollWidth - el.clientWidth; if (w > 0) { const i = Math.round(el.scrollLeft / w * (picks.length - 1)); if (i !== spot) light(posters, i); } };
-  return <div class="results blush voting"><h2 tabIndex={-1}>{done ? 'Your votes are in.' : 'Yes, maybe or no?'}</h2>
+  return <div class="results picks blush voting"><h2 tabIndex={-1}>{done ? 'Your votes are in.' : 'Yes, maybe or no?'}</h2>
     <p class="sub" role="status">{done ? 'Waiting for theirs. You can still change yours.' : v.theyVoted ? 'They’re done. Your turn.' : v.mine.like ? 'You both see these, and the title you started from. Your votes and other answers stay private.' : 'You both see these. Only you see your votes and answers.'}</p><Asked brief prefs={v.mine} tap={() => setEditing(true)} />{note}
-    <div class="cards" ref={row} onScroll={slid}>{picks.map((p, i) => { const t = p.title, x = votes[t.id]; return <article key={t.id} class={'card' + (p.side === 'both' ? ' shared' : '')} data-title={t.id} data-vote={x} style={{'--i': i}} onMouseEnter={() => { if (matchMedia('(min-width:860px)').matches) light(posters, i); }}>
-      <div class="deal"><Poster title={t} eager />{x && <span key={x} class="flag watched" aria-hidden="true"><Icon name={x} />{NAME[x]}</span>}</div>
+    <Lineup name="Your three" front={front} bring={turnTo} items={picks.map((p, i) => { const t = p.title, x = votes[t.id]; return {t, label: p.label, vote: x, flag: x && <span key={x} class="flag watched" aria-hidden="true"><Icon name={x} />{NAME[x]}</span>, words: <>
       <div class="votes" role="group" aria-label={`Your vote on ${t.name}`}>{(['no', 'maybe', 'yes'] as const).map(y => <button key={y} data-vote={y} aria-pressed={x === y} onClick={() => cast(t, i, y)}><Icon name={y} />{NAME[y]}</button>)}</div>
-      <div class="head"><p class="label">{p.label}</p><h3>{t.name}</h3><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div><Ends t={t} by={v.mine!.by} />
-      <p class="why">{p.side === 'both' ? 'Fits everything you both asked for.' : p.side === 'me' ? 'Your turn: this one fits what you asked for.' : 'Their turn: this one fits what they asked for.'}{p.why && ' ' + p.why}</p>{!p.own && <Rental t={t} services={v.services} />}<p class="about">{t.about}</p><Country.Provider value={v.country}><Where title={t} services={v.services} shared yours={v.yours} apart={v.apart} has={p.own} /></Country.Provider></article>; })}</div>
+      <div class="head"><p class="label">{p.label}</p><div class="name"><h3 class={long(t)}>{t.name}</h3></div><Meta t={t} /><p class="meta">{t.genres.join(', ')}. TMDB score {t.score}.</p></div>{!p.own && <Rental t={t} services={v.services} />}<Country.Provider value={v.country}><Where part="top" title={t} services={v.services} shared yours={v.yours} apart={v.apart} has={p.own} /></Country.Provider><Ends t={t} by={v.mine!.by} />
+      <p class="why">{p.side === 'both' ? 'Fits everything you both asked for.' : p.side === 'me' ? 'Your turn: this one fits what you asked for.' : 'Their turn: this one fits what they asked for.'}{p.why && ' ' + p.why}</p><p class="about">{t.about}</p><Country.Provider value={v.country}><Where part="rest" title={t} services={v.services} shared yours={v.yours} apart={v.apart} has={p.own} /></Country.Provider></>}; })} />
     <div class="row last"><button class="quiet flat" onClick={() => setEditing(true)}>Change my answers</button>{out}</div></div>;
 }
 const NAME = {yes: 'Yes', maybe: 'Maybe', no: 'No'};

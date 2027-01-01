@@ -91,3 +91,7 @@
    open it on your service. A layout for every screen, also a phone on its side.
 48. [x] -> 0.20.1, 2026-12-29. A trailer that loads before we listen no longer leaves
    the buttons dead for 15 seconds.
+49. [x] -> 0.21.0, 2027-01-01. The picks screen anew, from Luca's sample: all three covers in
+   view, one in front with where to watch right under it. The button comes apart
+   into three sheets that uncover them, and goes back together. For every screen.
+50. [x] -> 0.21.0, 2027-01-01. Two tabs open: one no longer undoes what the other saved.

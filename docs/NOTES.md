@@ -240,6 +240,22 @@ Together. A heart and Not for me exclude each other; the last tap counts.
   Safari itself). `apt-get install webkit2gtk-driver` and Firefox's own download
   work in a cloud session; drive them with WebDriver and puppeteer-core.
 
+## Picks (`Lineup.tsx`, `deal.ts`)
+- All three covers are always in view, one in front; its words are below it, or beside
+  it on a wide screen or a phone on its side. Tap, swipe or arrow keys. Used by Just
+  Me, Together on one phone, voting on two, and More like.
+- The covers are as big as leaves the title and Open above the button (`measure`).
+  `.reach` marks the last thing that must stay in view. Not remeasured when an
+  address bar folds away or an answer is being changed.
+- The button is three tickets standing in a slot: they come up from behind its lower
+  edge (a clip path with its rounded corners), carry its lettering, cover the old
+  covers, wait for the new ones to load (1.3 s at most) and go back down to become
+  the next button. About a second, every time (Luca, 2027-01-01). No button pressed: they come from below the screen.
+- Not for a reload, a way back, a swap after Not tonight, or who asked for less motion.
+  Scrolling ends it at once. `tonight_dealt` in this tab remembers what was dealt.
+- There's no Answers button any more: the answers above the covers do that.
+- To check: step it picture by picture in slow motion (setPlaybackRate and slower timers).
+
 ## Smooth (`smooth.ts`)
 
 - Chrome on Android draws a page 60 times a second at most, on any screen

@@ -1,13 +1,16 @@
 // Together on two phones: two separate browsers against the hosted version and its real server code.
 import {expect, test, type Browser, type BrowserContext, type Page} from '@playwright/test';
-import {DATA, region} from './data';
+import {DATA, region, front} from './data';
 const SITE = process.env.LIVE ?? process.env.APP ?? 'http://localhost:8799/';
 const get = (id: string) => DATA.find(t => t.id === id)!;
 const shot = (page: Page, name: string) => page.screenshot({path: `shots/${test.info().project.name}-duo-${name}.png`});
 const ids = (p: Page) => p.locator('.card').evaluateAll(e => e.map(x => (x as HTMLElement).dataset.title!));
 
 // Closed after each test, or they'd keep asking the server and use up its limit for the next one.
-const phones: BrowserContext[] = []; test.afterEach(async () => { await Promise.all(phones.splice(0).map(c => c.close())); });
+const phones: BrowserContext[] = []; test.afterEach(async () => {
+  // Seen twice on the live site on 2027-01-01 and never since: no cards after both answered. What did the phones say?
+  if (test.info().status !== test.info().expectedStatus) for (const [i, c] of phones.entries()) for (const p of c.pages()) console.log(`phone ${i + 1}, ${p.url()}: ` + (await p.locator('main').innerText().catch(() => 'no page')).slice(0, 400));
+  await Promise.all(phones.splice(0).map(c => c.close())); });
 /** A phone of its own: nothing shared with the other one. */
 async function phone(browser: Browser, errors: string[], library: object = {}, services = ['Netflix', 'Hulu', 'Disney+', 'HBO Max']) {
   const {viewport, isMobile, hasTouch} = test.info().project.use, context = await browser.newContext({viewport, isMobile, hasTouch}), page = await context.newPage(); phones.push(context);
@@ -19,7 +22,7 @@ async function start(a: Page) {
   const link = await a.getByLabel('Link to join').inputValue(); expect(link).toMatch(/#\/join\/[a-z2-9]{12}$/); return link;
 }
 async function answer(p: Page, genre: string) { await p.getByRole('button', {name: genre, exact: true}).click(); await p.getByRole('button', {name: 'That’s my mood'}).click(); }
-const vote = (p: Page, i: number, v: string) => p.locator('.card').nth(i).locator(`[data-vote=${v}]`).click();
+const vote = async (p: Page, i: number, v: string) => (await front(p, i)).locator(`[data-vote=${v}]`).click();
 async function both(browser: Browser, errors: string[], lib: object = {}) {
   const a = await phone(browser, errors), b = await phone(browser, errors, lib, []), link = await start(a);
   await b.goto(link); await b.getByRole('button', {name: 'Join'}).click(); await answer(a, 'Comedy'); await answer(b, 'Crime');
@@ -36,7 +39,7 @@ test('two phones: invite, answer privately, same three, a shared Yes wins on bot
   for (const t of now.map(get)) { expect(t.genres).toContain('Comedy'); expect(t.genres).toContain('Crime'); expect(t.subs.some(s => ['Netflix', 'Hulu', 'Disney+', 'HBO Max'].includes(s))).toBe(true); }
   await vote(a, 0, 'no'); await vote(a, 1, 'yes'); await vote(a, 2, 'maybe'); await expect(a.getByRole('heading', {name: 'Your votes are in.'})).toBeVisible(); await a.waitForTimeout(1200); await shot(a, 'voted');
   // The chosen button stays readable under the finger or mouse that just tapped it.
-  await a.locator('.card').nth(2).locator('[data-vote=maybe]').hover(); await expect(a.locator('.card').nth(2).locator('[data-vote=maybe]')).toHaveCSS('background-color', 'rgb(255, 241, 217)');
+  await (await front(a, 2)).locator('[data-vote=maybe]').hover(); await expect(a.locator('.card').nth(2).locator('[data-vote=maybe]')).toHaveCSS('background-color', 'rgb(255, 241, 217)');
   await expect(b.getByText('They’re done. Your turn.')).toBeVisible(); expect(await b.locator('[aria-pressed=true]').count()).toBe(0); expect(said.join()).not.toMatch(/Comedy|"yes"|"maybe"/);
   await vote(b, 1, 'yes');
   for (const p of [a, b]) { await expect(p.getByRole('heading', {name: 'You both said yes.'})).toBeVisible(); await expect(p.getByRole('heading', {name: get(now[1]).name, exact: true})).toBeVisible(); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); }
