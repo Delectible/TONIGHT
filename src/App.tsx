@@ -166,7 +166,7 @@ function Home({news, dismiss, later, put, last, same, bring, country, age, pool,
     {last && <button class="last" onClick={same}><Icon name="again" /><span><b>Same as last time</b><span>{last.mode === 'solo' ? summed(last.a) : `Together. You: ${summed(last.a)}. Your partner: ${summed(last.b)}`}</span></span></button>}
     <div class="modes">
       <button class="mode" onClick={() => start('solo')}><span class="ticket"><span class="what"><b>Just Me</b><span>Three picks that fit your mood.</span></span><i>1</i></span></button>
-      <button class="mode two" onClick={() => start('couple')}><span class="ticket under" /><span class="ticket"><span class="what"><b>Together</b><span>Something you’ll both want to watch.</span></span><i>2</i></span></button></div>
+      <button class="mode two" onClick={() => start('couple')}><span class="ticket under" /><span class="ticket"><span class="what"><b>Together</b><span>Something you’ll both like.</span></span><i>2</i></span></button></div>
     {myRoom() && !(pair?.sure && myRoom()?.code === pair.code) && <a class="resume" href="#/duo"><Icon name="two" />You’re picking together on two phones. <b>Go back to it</b></a>}
     {going.length + films.length > 0 && <section class="going"><h3>Carry on</h3>{going.map(([id, e]) => <Going key={id} id={id} e={e} mark={mark} services={services} />)}{films.map(f => <NextFilm key={f.t.id} {...f} services={services} put={() => put(f.t.id)} />)}</section>}
     <News news={news} library={library} dismiss={dismiss} />

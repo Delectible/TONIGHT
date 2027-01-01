@@ -30,7 +30,7 @@ h1,h2,h3{font-family:Rakkas,serif;font-weight:400;line-height:1;margin:0;text-wr
   -webkit-mask:radial-gradient(circle var(--r) at calc(100% - var(--stub)) 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle var(--r) at calc(100% - var(--stub)) 100%,#0000 97%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle var(--r) at calc(100% - var(--stub)) 0,#0000 97%,#000) top/100% 51% no-repeat,radial-gradient(circle var(--r) at calc(100% - var(--stub)) 100%,#0000 97%,#000) bottom/100% 51% no-repeat}
 .ticket::before{content:"";position:absolute;right:calc(var(--stub) - 1px);top:18px;bottom:18px;border-left:2px dashed #24123f80}
 .what{padding:16px 20px}.what b{display:block;font:400 34px/1 Rakkas,serif;margin-bottom:5px}.what span{display:block;line-height:1.3;font-weight:500}.ticket i{font:400 60px/1 Rakkas,serif;text-align:center;transition:transform .3s var(--spring)}
-.ticket.under{position:absolute;inset:0;background:#c9566f;transform:translateY(5px) rotate(-3deg);transition:transform .3s var(--spring)}
+.ticket.under{--r:16px;position:absolute;inset:0;background:#c9566f;transform:translateY(5px) rotate(-3deg);transition:transform .3s var(--spring)}
 .mode:hover .ticket i{transform:rotate(-10deg) scale(1.120)}.mode:hover .under{transform:translateY(5px) rotate(-5deg)}.mode:active{transform:scale(.965)}.mode:focus-visible{outline-offset:5px;border-radius:16px}
 .primary{--r:8px;background:var(--pick);color:var(--ink);font:400 24px/1 Rakkas,serif;padding:16px 30px 14px;min-height:56px;border-radius:12px;transition:transform .25s var(--spring),background .2s;
   -webkit-mask:radial-gradient(circle var(--r) at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--r) at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle var(--r) at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--r) at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat}
@@ -38,9 +38,10 @@ h1,h2,h3{font-family:Rakkas,serif;font-weight:400;line-height:1;margin:0;text-wr
 .quiet{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--velvet);border-radius:12px;font-weight:600;padding:12px 18px 12px 12px;min-height:56px;transition:transform .25s var(--spring),background .2s}.quiet:hover{background:var(--lift)}.quiet:active{transform:scale(.95)}
 
 /* Home */
-.hero{display:grid;gap:22px;margin-bottom:28px}.fan{position:relative;height:210px;max-width:360px}.fan>div{position:absolute;left:50%;top:6px;width:124px;margin-left:-62px;transform:translateX(calc(var(--i)*92px)) translateY(calc(var(--i)*var(--i)*12px)) rotate(calc(var(--i)*8deg));animation:fan .7s calc(.12s + (var(--i) + 1)*.07s) var(--out) backwards}.fan>div:nth-child(2){z-index:1;scale:1.080}
-@keyframes fan{from{transform:translateY(70px) rotate(0);opacity:0}}
-.modes{display:grid;gap:18px;margin-bottom:26px}
+.hero{display:grid;gap:22px;margin-bottom:28px}.fan{position:relative;height:210px}.fan>div{position:absolute;left:50%;top:6px;width:124px;margin-left:-62px;transform:translateX(calc(var(--i)*min(92px,23vw))) translateY(calc(var(--i)*var(--i)*12px)) rotate(calc(var(--i)*8deg));animation:fan .7s calc(.12s + (var(--i) + 1)*.07s) var(--out) backwards}.fan>div:nth-child(2){z-index:1;scale:1.080}
+@keyframes fan{from{transform:translateY(70px) rotate(0);opacity:0}25%{opacity:1}}
+/* Above the covers, which rise from behind the tickets. */
+.modes{position:relative;z-index:1;display:grid;gap:18px;margin-bottom:26px}
 .search{display:flex;align-items:center;background:var(--velvet);border-radius:14px;margin:0 0 26px;max-width:640px;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .2s}.search:focus-within{box-shadow:inset 0 0 0 2px var(--bulb)}.search input{flex:1;min-width:0;border:0;background:none;padding:16px 0 16px 18px;-webkit-appearance:none;appearance:none}.search input::placeholder{color:var(--haze)}
 .go{width:46px;height:46px;margin:5px;border-radius:10px;display:grid;place-items:center;background:var(--bulb);color:var(--ink);transition:transform .25s var(--spring)}.go:active{transform:scale(.88)}
 .have h3{font-size:24px;margin-bottom:12px}.logos{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -170,7 +171,10 @@ main.fwd{animation:from-right .32s var(--out)}main.bwd{animation:from-left .32s 
 .nope{margin:10px 0}.nope summary{width:fit-content;padding:8px 0;cursor:pointer;color:var(--haze)}.nope .hint{margin:0 0 8px}.nope .chips{margin:0}
 .ruled{margin-top:8px}.ruled .icon{width:15px;height:15px}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
-@media(max-width:699px){.hero.known .lead{display:none}.hero.known .fan{display:none}.hero.known{margin-bottom:20px}}
+@media(max-width:699px),(max-height:500px) and (orientation:landscape){.hero.known .lead{display:none}.hero.known .fan{display:none}.hero.known{margin-bottom:26px}}
+@media(max-width:360px){.hero h1{font-size:13vw}}
+/* A phone on its side: both tickets in view without scrolling. */
+@media(max-height:500px) and (orientation:landscape){.shell:has(.hero) .top{margin-bottom:18px}.hero{margin-bottom:20px}.hero h1{font-size:46px}.hero.known{grid-template-columns:1fr}.fan{height:206px}.fan>div{width:118px;margin-left:-59px;top:6px;transform:translateX(calc(var(--i)*88px)) translateY(calc(var(--i)*var(--i)*12px)) rotate(calc(var(--i)*8deg))}.modes .ticket{min-height:104px}.modes .what{padding:14px 20px}.modes .what b{font-size:34px}}
 
 /* Done by: a small sky. --p runs from 0 (the first time) to 1 (no set time); the moon rides the same curve the path draws. */
 .done-by{max-width:480px;--thumb:44px;--rise:92px}.sky{position:relative;height:168px;border-radius:16px;overflow:hidden;background:radial-gradient(circle at 12% 22%,#fff1d9b0 0 1.200px,#0000 1.700px),radial-gradient(circle at 27% 62%,#fff1d970 0 1px,#0000 1.500px),radial-gradient(circle at 44% 12%,#fff1d980 0 1px,#0000 1.500px),radial-gradient(circle at 63% 30%,#fff1d960 0 1.200px,#0000 1.700px),radial-gradient(circle at 81% 14%,#fff1d9a0 0 1.200px,#0000 1.700px),radial-gradient(circle at 92% 55%,#fff1d970 0 1px,#0000 1.500px),linear-gradient(#130b24,#2d1f4d 70%,#4a2f63)}
