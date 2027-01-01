@@ -95,3 +95,6 @@
    view, one in front with where to watch right under it. The button comes apart
    into three sheets that uncover them, and goes back together. For every screen.
 50. [x] -> 0.21.0, 2027-01-01. Two tabs open: one no longer undoes what the other saved.
+51. [~] 0.21.1, waits for a push. Start screen tidied (the hub's finish pass, weighed here): clean
+   holes in the Together ticket, tickets the same height, covers rise from behind them,
+   both tickets in view on a small phone and on its side.

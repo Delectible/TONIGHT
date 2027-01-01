@@ -15,6 +15,11 @@ test('on every screen: three covers, the title and Open in view, none under the 
       expect(r.wide, at).toBeLessThanOrEqual(0); for (const c of r.covers) { expect(c.w, at).toBeGreaterThan(43); expect(c.x, at).toBeGreaterThanOrEqual(0); expect(c.r, at).toBeLessThanOrEqual(w); expect(c.y, at).toBeGreaterThanOrEqual(0); expect(c.b, at).toBeLessThanOrEqual(r.bar); }
       expect(r.go.b, at).toBeLessThanOrEqual(r.bar); const under = r.open.x < r.go.r && r.open.r > r.go.x && r.open.b > r.go.y; if (h > 600 || w > h) expect(under, at + ': Open under the button').toBe(false); expect(r.open.y, at).toBeLessThan(r.bar); expect(r.name.y, at).toBeLessThan(r.bar); } }
 });
+test('the start screen: both tickets in view on every phone, either way up', async ({page}) => {
+  test.skip(test.info().project.name !== 'phone'); await page.goto(APP); await page.locator('.mode').nth(1).waitFor();
+  for (const [w, h] of [[412, 915], [412, 780], [390, 720], [390, 844], [360, 640], [375, 667], [844, 390], [667, 375]]) { await page.setViewportSize({width: w, height: h}); await page.waitForTimeout(150);
+    const r = await page.evaluate(() => ({low: Math.max(...[...document.querySelectorAll('.mode')].map(e => e.getBoundingClientRect().bottom)), bar: getComputedStyle(document.querySelector('.tabs')!).position === 'fixed' ? document.querySelector('.tabs')!.getBoundingClientRect().top : innerHeight, wide: document.documentElement.scrollWidth - innerWidth})); expect(r.low, `${w}x${h}`).toBeLessThanOrEqual(r.bar); expect(r.wide).toBeLessThanOrEqual(0); }
+});
 test('tap, swipe or arrow: the next one comes forward, and stays there when you come back', async ({page}) => {
   await open(page); await find(page); await settled(page); const all = await ids(page); expect(await front(page)).toBe(all[0]);
   await page.locator('.cover').nth(2).click(); expect(await front(page)).toBe(all[2]); await expect(page.locator('.card').nth(2).locator('h3')).toBeVisible(); await expect(page.locator('.card').nth(0).locator('h3')).toBeHidden();
