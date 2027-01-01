@@ -71,15 +71,8 @@ honestly.
 ## 5. Finish, and look (you)
 Take the three furthest apart that pass the tests, and the baseline. **Bring them all to the
 level of the real thing**: real screen, real sizes, real text and pictures of the project.
-Then look as Luca would, on a phone:
-- Film anything that moves, and go through it picture by picture, **from the screen before
-  it to the screen after it**. Is every part explained? Same size, same place, same detail
-  on both sides? No box, jump or fade that comes from nowhere?
-- Day and night (if it has both), upright and on its side, the smallest phone. Mend what
-  shows, up to three times. It has to work on Luca's own phone; what's still wrong elsewhere
-  is named as the catch. What only worked in words goes. Filming a web page: step the
-  animation by hand (`document.getAnimations()`, set `currentTime`), since taking a picture
-  is slower than the movement.
+Then give each one the whole of `docs/method/finish/SKILL.md`. It has to work on Luca's own
+phone; what's still wrong elsewhere is named as the catch. What only worked in words goes.
 
 ## 6. Judge, blind
 Two new agents (quick: one) get the brief and the finished ones without names, in opposite

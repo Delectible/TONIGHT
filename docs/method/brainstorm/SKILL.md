@@ -64,7 +64,7 @@ Then, with every fact looked up:
 ## 4. On the planner
 (`docs/method/planner/README.md`. Luca's words stay as they are.)
 - What belongs to an item already there goes **into that item**, with a claudeNote. What
-  stands by itself becomes an `idea`, with its group, area, size and order.
+  stands by itself becomes an `idea`, with its group (`when`), area, size and order.
 - Written so that Luca can decide in five seconds: `title` is what you get, `summary` is the
   moment it helps, `limits` the real catch, `cue` the good time for it. The three best get a
   full plan; the rest two lines and where in the code, finished on Go.

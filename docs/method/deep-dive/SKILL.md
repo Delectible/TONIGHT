@@ -11,10 +11,10 @@ finds nothing.** So a first list of fixes is the beginning, not the result. "Tho
 
 ## 1. The goal, while Luca is still here
 `docs/method/BRIEF.md`, steps 1 to 4, with the findings of the last dives. No goal, or only
-"make sure it's all good": take the planner's suggested one (`meta/deepdive`; none there:
-choose by what could hurt most if it's wrong) and give the rest one light look. If something
-would clearly gain more by now, take that. Put right what's off, and say in a line what you
-made of it:
+"make sure it's all good": take the best of the three on the planner's Skills tab
+(`meta/skills`; none there: choose by what could hurt most if it's wrong) and give the rest
+one light look. If something would clearly gain more by now, take that. Put right what's
+off, and say in a line what you made of it:
 
 - **too wide** ("improve everything"): choose the two or three areas where Luca's last
   requests and bugs cluster, and do those to the bottom. The rest gets one light look.
@@ -28,6 +28,9 @@ made of it:
 Luca can give, send the message, and collect the rest afterwards. An answer that comes later
 is worked in. Anything that must be allowed, signed in or answered by Luca is found and
 asked for **now**, not at 3 am.
+
+**Usage is low, or the goal is small:** the same, with a map of the five daily paths, one
+pass by hand, one fresh reader, and the last fixes read once. Say that it was the small one.
 
 ## 2. A ledger
 One file outside the repo (the scratchpad), and its short form where the project keeps its
@@ -117,7 +120,8 @@ ones hide), and the report. Usage running low ends it properly too: commit, ledg
   short line now and then says where you are.
 - Something is stuck: try two other ways, write it down, go on with the next part. One
   blocked thing never stops the dive.
-- Something runs long (a build, a test): work on another part meanwhile.
+- Something runs long (a build, a test): one background command that waits, and work on
+  another part meanwhile. Looking again and again reads the whole conversation each time.
 - A choice that's Luca's (how it looks or behaves, dropping a feature): take the one that's
   easy to undo, or leave it, with a question on the planner and your pick.
 - Where sessions can be put to sleep, one reminder to yourself (`send_later`) picks the work
@@ -137,9 +141,10 @@ Short, for a phone, most important first:
   map wasn't reached".
 - The one question or word that's needed from Luca, if any.
 
-Then put the next suggestion in the planner's one slot (`docs/method/planner/README.md`,
-"The suggested deep dive"): what you now know would gain most.
+Then put a new suggestion in its place on the planner (`docs/method/planner/README.md`, "The
+Skills tab"): what you now know would gain most.
 
 **Learn from it.** When Luca reports something in the area within days, it's a miss of the
 dive: find out which way of looking would have shown it, and add that above, in place of a
-weaker line. What's true for other projects goes into `LESSONS.md`.
+weaker line. What's true for other projects goes into the matching `lessons/` file
+(`docs/method/README.md`).

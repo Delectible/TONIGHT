@@ -2,6 +2,13 @@
 
 Newest first. The bold part is the entry's id: keep it exactly when copying.
 
+- **2027-01-01, Dingo Digital, 2** The whole method checked and rebuilt; Luca asked for it.
+  **Do once: `docs/method/catch_up.sh take`** (an old script only prints this), and put the method lines of `templates/CLAUDE.md` in your CLAUDE.md in place of the old ones. From then on
+  plain `catch_up.sh` brings everything in step, and never drops what you wrote yourself.
+  New: `try-out/` (clears the "try it" list, leaves one short walk) and `finish/` (the last
+  look before Luca sees something). METHOD rewritten, LESSONS split by kind of work. Lessons
+  need no message to the hub any more. Only what nobody but Luca can judge waits for Luca.
+  Planner: a Skills tab (`meta/skills`, `meta/run`) in place of the one suggested dive.
 - **2027-01-01, Dingo Digital, 1** The three skills redone from what really happened (one
   spar, three sets of ten rounds, four deep dives). New `BRIEF.md`: Claude turns a few words
   into the brief and picks the skill. Brainstorm: drops only on proof, near misses are

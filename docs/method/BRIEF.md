@@ -1,9 +1,9 @@
 # From a few words to a good brief
 
-`brainstorm`, `spar` and `deep-dive` all start here. Luca gives a few words, often from a
-phone. **Turning them into a good task is Claude's work.** Never ask for a better prompt,
-explain how to ask, or offer a list of options and sizes to choose from. If the result
-misses, the brief was wrong, not the words.
+`brainstorm`, `spar` and `deep-dive` start here. Luca gives a few words, often from a phone.
+**Turning them into a good task is Claude's work.** Never ask for a better prompt, explain
+how to ask, or offer a list of options and sizes to choose from. If the result misses, the
+brief was wrong, not the words.
 
 ## 1. Which one fits
 Go by what's wanted, not by the word. "Brainstorm why it's slow" is a deep dive. Say which
@@ -14,7 +14,9 @@ one in half a line and start.
 | Things to add, "what else", "ideas" | **brainstorm** (cheap: start) |
 | One open thing that has to be great: a look, a feature, a name, "make it cool", "meh" | **spar** (4 to 8 agents. Luca wants it better or asks for ideas on it: start, at the smallest size that fits. You thought of it: offer it in one line) |
 | Something that must become fast, safe, smooth or right; the same check again | **deep dive** (before a long time away: offer it) |
-| A small or clear thing | Just do it. No skill. |
+| A small or clear thing | Just do it. |
+| Something visible that's just been made, or "looks off" | **finish** |
+| What to test | **try-out** |
 
 They hand on to each other: a brainstorm's big open idea is worth a spar, and what was built
 from either is worth a deep dive. Suggest the next one at the end, in one line.
@@ -52,8 +54,8 @@ Later words steer: "more like that", "calmer", "no", "the second". Work out what
 from what's on the screen, change the brief, go on. Don't start over.
 
 ## What Luca's reactions have shown so far
-Evidence, not rules. Add to it when a reaction teaches something new; take out what turns
-out wrong.
+Evidence, not rules. Add to it when a reaction teaches something new, with a `CHANGES.md`
+entry; take out what turns out wrong.
 - Movement should be physical ("like it's really dripping"), and simple rather than detailed
   ("more cartoonish and 2 tone").
 - It has to join up: same size, same place, no fade "with no context", no stray part that

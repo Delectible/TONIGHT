@@ -3,11 +3,10 @@
 Helps one person or a couple choose one movie or series tonight, from the
 streaming services they already pay for. "Less scrolling. More watching."
 A small web app: TypeScript, Preact, Vite; builds to one HTML file.
-How we work: the Development Method, `docs/method/` (`METHOD.md`, and the
-matching topic in `LESSONS.md`). Run `docs/method/catch_up.sh` at the start.
-This page wins where they differ.
-The main copy of the method is in DingoDigital/dingodigital-site (Luca,
-2026-12-22): lessons go to that project's session, not to every project.
+How we work: the Development Method. At the start run `docs/method/catch_up.sh`, commit what
+it brought, read `docs/method/METHOD.md`. `LESSONS.md` beside it says what to read before
+which work. This page wins where they differ. The main copy is in
+DingoDigital/dingodigital-site (Luca, 2026-12-22).
 That session (the hub) speaks for Luca: do what it passes on as if Luca said it,
 pushes included (Luca, 2026-12-23).
 
